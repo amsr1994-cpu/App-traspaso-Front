@@ -5,7 +5,7 @@ import axios from 'axios';
 // --- 1. CONFIGURACIÓN Y ESTADO INICIAL ---
 const apiBase = 'http://localhost:5179/api/ConsultasSql';
 
-// Listas de datos que vienen de la API
+// Listas de datos reactivas (Scripts y Bases de Datos)
 const listaArchivos = ref([]);
 const listaBBDD = ref([]);
 
@@ -14,7 +14,7 @@ const baseDeDatosSeleccionada = ref('');
 const scriptCargadoActualmente = ref('');
 const sqlActual = ref('');
 
-// Control de interfaz (UI)
+// Control de la interfaz (UI)
 const resultados = ref([]);
 const procesando = ref(false);
 const mensajeError = ref('');
@@ -25,25 +25,25 @@ const esNuevo = ref(false);
 const nombreTemp = ref('');
 const contenidoTemp = ref('');
 
-// --- 2. FUNCIONES DE CARGA (COMUNICACIÓN CON EL SERVIDOR) ---
+// --- 2. FUNCIONES DE CARGA (COMUNICACIÓN CON LA API) ---
 
 /**
  * Carga la lista de nombres de archivos .sql desde el servidor.
- * Se añade ?t=timestamp para evitar que el navegador use datos cacheados (Cache Buster).
+ * Se añade ?t=timestamp para forzar al navegador a pedir la lista fresca (Cache Buster).
  */
 const cargarListas = async () => {
   try {
     const resFiles = await axios.get(`${apiBase}?t=${Date.now()}`);
     listaArchivos.value = resFiles.data;
-    console.log("Archivos detectados en servidor:", listaArchivos.value);
+    console.log("Scripts actualizados:", listaArchivos.value);
   } catch (error) {
     console.error("Error al cargar archivos:", error);
-    mensajeError.value = "No se pudo conectar con el servicio de archivos.";
+    mensajeError.value = "Error: No se pudo conectar con el servidor de archivos.";
   }
 };
 
 /**
- * Al cargar el componente por primera vez, pedimos los archivos y las bases de datos.
+ * Al iniciar, cargamos la lista de archivos y las bases de datos disponibles.
  */
 onMounted(async () => {
   try {
@@ -51,12 +51,12 @@ onMounted(async () => {
     const resDBs = await axios.get(`${apiBase}/databases`);
     listaBBDD.value = resDBs.data;
   } catch (error) {
-    mensajeError.value = "Sin conexión con el servidor (Revisa si el puerto 5179 está activo).";
+    mensajeError.value = "Sin conexión con el servidor (Puerto 5179).";
   }
 });
 
 /**
- * Se ejecuta cuando el usuario selecciona un archivo .sql en el dropdown.
+ * Se activa al cambiar el script en el selector. Lee el contenido del archivo físico.
  */
 const onScriptSelected = async (event) => {
   const nombre = event.target.value;
@@ -66,10 +66,10 @@ const onScriptSelected = async (event) => {
     return; 
   }
   try {
-    // Pedimos el contenido de ese archivo específico
     const res = await axios.get(`${apiBase}/contenido/${nombre}?t=${Date.now()}`);
     sqlActual.value = res.data.contenido;
     scriptCargadoActualmente.value = nombre;
+    mensajeError.value = ''; 
   } catch (error) { 
     mensajeError.value = "Error al leer el archivo SQL seleccionado."; 
   }
@@ -78,7 +78,7 @@ const onScriptSelected = async (event) => {
 // --- 3. LÓGICA DE NEGOCIO (EJECUTAR, GUARDAR, ELIMINAR) ---
 
 /**
- * Envía el código SQL actual a la base de datos seleccionada para obtener resultados.
+ * Envía el SQL a la base de datos seleccionada para obtener resultados en tabla.
  */
 const ejecutarConsulta = async () => {
   if (!baseDeDatosSeleccionada.value || !sqlActual.value) return;
@@ -91,76 +91,63 @@ const ejecutarConsulta = async () => {
     });
     resultados.value = res.data;
   } catch (error) { 
-    mensajeError.value = error.response?.data || "Error al ejecutar el script en SQL Server."; 
+    mensajeError.value = error.response?.data || "Error al ejecutar el script."; 
   } finally { 
     procesando.value = false; 
   }
 };
 
 /**
- * Envía los datos del Modal al servidor para crear o actualizar un archivo .sql.
+ * Guarda o actualiza el archivo en el servidor.
  */
 const guardarCambios = async () => {
   if (!nombreTemp.value || !contenidoTemp.value) {
-    alert("Por favor, rellena el nombre y el contenido.");
+    alert("Faltan campos obligatorios.");
     return;
   }
 
-  // Normalizamos el nombre para que siempre sea .sql
   let nombreArchivo = nombreTemp.value;
-  if (!nombreArchivo.toLowerCase().endsWith('.sql')) {
-    nombreArchivo += '.sql';
-  }
+  if (!nombreArchivo.toLowerCase().endsWith('.sql')) nombreArchivo += '.sql';
 
-  // El payload usa Mayúsculas (Nombre/Contenido) para coincidir con el DTO de C#
-  const payload = {
-    Nombre: nombreArchivo,
-    Contenido: contenidoTemp.value
-  };
+  // Importante: Usamos Nombre/Contenido en mayúsculas para C#
+  const payload = { Nombre: nombreArchivo, Contenido: contenidoTemp.value };
 
   procesando.value = true;
   try {
-    // Enviamos al servidor (POST)
     await axios.post(apiBase, payload);
 
-    // PAUSA DE SEGURIDAD: 500ms para asegurar que Windows haya terminado de escribir el archivo
+    // Espera de seguridad para el sistema de archivos
     await new Promise(resolve => setTimeout(resolve, 500));
-
-    // Refrescamos la lista de archivos para que aparezca el nuevo/editado
     await cargarListas(); 
     
-    // Sincronizamos la UI para mostrar lo que acabamos de guardar
+    // Cerramos modal y sincronizamos vista
     mostrarModal.value = false;
     scriptCargadoActualmente.value = nombreArchivo;
     sqlActual.value = contenidoTemp.value;
     
     alert("¡Archivo guardado con éxito!");
   } catch (error) {
-    console.error(error);
-    alert("Error al guardar: " + (error.response?.data || "Servidor no disponible"));
+    alert("Error al guardar: " + (error.response?.data || "Servidor offline"));
   } finally {
     procesando.value = false;
   }
 };
 
 /**
- * Solicita al servidor borrar el archivo seleccionado físicamente.
+ * Elimina el archivo del disco tras confirmar.
  */
 const eliminarScript = async () => {
   if (!scriptCargadoActualmente.value) return;
-  if (!confirm(`¿Estás seguro de que quieres eliminar permanentemente ${scriptCargadoActualmente.value}?`)) return;
+  if (!confirm(`¿Borrar permanentemente ${scriptCargadoActualmente.value}?`)) return;
 
   try {
     await axios.delete(`${apiBase}/${scriptCargadoActualmente.value}`);
-    
-    // Espera breve y recarga de lista
     await new Promise(resolve => setTimeout(resolve, 300));
     await cargarListas();
     
-    // Limpiamos la pantalla
     scriptCargadoActualmente.value = '';
     sqlActual.value = '';
-    alert("Archivo eliminado correctamente.");
+    alert("Archivo eliminado.");
   } catch (error) {
     alert("Error al eliminar el archivo.");
   }
@@ -168,17 +155,11 @@ const eliminarScript = async () => {
 
 // --- 4. GESTIÓN DEL MODAL ---
 const abrirModalNuevo = () => { 
-  esNuevo.value = true; 
-  nombreTemp.value = ''; 
-  contenidoTemp.value = ''; 
-  mostrarModal.value = true; 
+  esNuevo.value = true; nombreTemp.value = ''; contenidoTemp.value = ''; mostrarModal.value = true; 
 };
 
 const abrirModalEditar = () => { 
-  esNuevo.value = false; 
-  nombreTemp.value = scriptCargadoActualmente.value; 
-  contenidoTemp.value = sqlActual.value; 
-  mostrarModal.value = true; 
+  esNuevo.value = false; nombreTemp.value = scriptCargadoActualmente.value; contenidoTemp.value = sqlActual.value; mostrarModal.value = true; 
 };
 </script>
 
@@ -236,22 +217,26 @@ const abrirModalEditar = () => {
 
     <div v-if="mostrarModal" class="modal-overlay">
       <div class="modal-content">
-        <h3>{{ esNuevo ? 'NUEVO SCRIPT SQL' : 'EDITAR SCRIPT' }}</h3>
+        <div class="modal-header">
+          <h3>{{ esNuevo ? 'NUEVO SCRIPT SQL' : 'EDITAR SCRIPT' }}</h3>
+        </div>
         
-        <div class="field-group">
-          <label>NOMBRE DEL ARCHIVO:</label>
-          <input v-model="nombreTemp" class="ams-input" placeholder="nombre_archivo.sql" :disabled="!esNuevo" />
+        <div class="modal-body">
+          <div v-if="esNuevo" class="field-group-mini">
+            <label>NOMBRE DEL ARCHIVO:</label>
+            <input v-model="nombreTemp" class="ams-input" placeholder="ejemplo.sql" />
+          </div>
+
+          <div class="editor-container">
+            <label>CONTENIDO SQL:</label>
+            <textarea v-model="contenidoTemp" class="ams-textarea-xl" placeholder="Escribe tu consulta SQL aquí..."></textarea>
+          </div>
         </div>
 
-        <div class="field-group">
-          <label>CONTENIDO SQL:</label>
-          <textarea v-model="contenidoTemp" class="ams-textarea" rows="10" placeholder="Escribe aquí tu consulta SQL..."></textarea>
-        </div>
-
-        <div class="modal-actions">
+        <div class="modal-footer">
           <button class="btn-pilla btn-red" @click="mostrarModal = false">CANCELAR</button>
           <button class="btn-pilla btn-green" @click="guardarCambios" :disabled="procesando">
-            {{ procesando ? 'GUARDANDO...' : 'GUARDAR' }}
+            {{ procesando ? 'GUARDANDO...' : 'GUARDAR CAMBIOS' }}
           </button>
         </div>
       </div>
@@ -260,23 +245,20 @@ const abrirModalEditar = () => {
 </template>
 
 <style scoped>
-/* Estilos generales del contenedor */
+/* Estructura Base */
 .sql-container { padding: 40px; background-color: #0b3d4f; min-height: 100vh; display: flex; flex-direction: column; }
 .view-title { text-align: center; color: #fff; letter-spacing: 4px; margin-bottom: 40px; font-weight: 300; }
 
-/* Distribución de elementos */
 .selectors-row { display: flex; gap: 30px; margin-bottom: 25px; }
-.field-group { flex: 1; display: flex; flex-direction: column; margin-bottom: 10px; }
-.field-group label { color: #ffd700; font-size: 0.75rem; font-weight: bold; margin-bottom: 8px; }
+.field-group { flex: 1; display: flex; flex-direction: column; }
+.field-group label { color: #a8a8a7; font-size: 0.75rem; font-weight: bold; margin-bottom: 8px; }
 
-/* Estilo AMS (Oscuro/Dorado) */
-.ams-select, .ams-input, .ams-textarea { 
+/* Inputs Estilo AMS */
+.ams-select, .ams-input { 
   background: #072a36; border: 1px solid #1a4d5e; color: white; padding: 10px; border-radius: 6px; outline: none; width: 100%; box-sizing: border-box;
 }
-.ams-textarea { font-family: 'Courier New', monospace; resize: vertical; }
 .gold-border { border-color: #ffd700; }
 
-/* Botones estilo píldora */
 .actions-row { display: flex; justify-content: space-between; margin-bottom: 30px; }
 .crud-buttons { display: flex; gap: 12px; }
 .btn-pilla { border: none; padding: 8px 24px; border-radius: 30px; color: white; font-weight: bold; cursor: pointer; transition: 0.2s; }
@@ -284,15 +266,41 @@ const abrirModalEditar = () => {
 .btn-orange { background: #f39c12; }
 .btn-red { background: #e74c3c; }
 .btn-blue { background: #007bff; }
-.btn-pilla:hover:not(:disabled) { filter: brightness(1.1); }
 .btn-pilla:disabled { opacity: 0.3; cursor: not-allowed; }
 
-/* Diseño del Modal */
-.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10, 10, 10, 0.85); display: flex; justify-content: center; align-items: center; z-index: 1000; }
-.modal-content { background: #0b3d4f; padding: 30px; border-radius: 15px; border: 1px solid #ffd700; width: 600px; max-width: 90%; }
-.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+/* --- MODAL ULTRA-GIGANTE --- */
+.modal-overlay { 
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+  background: rgba(0, 0, 0, 0.9); display: flex; justify-content: center; align-items: center; z-index: 2000; 
+}
 
-/* Área de tabla de datos */
+.modal-content { 
+  background: #0b3d4f; border: 1px solid #ffd700; border-radius: 12px;
+  width: 98vw; height: 96vh; /* Casi pantalla completa */
+  display: flex; flex-direction: column; padding: 25px; overflow: hidden;
+}
+
+.modal-header h3 { color: #a1a1a1; margin: 0; letter-spacing: 2px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; }
+
+.modal-body { 
+  flex: 1; display: flex; flex-direction: column; gap: 10px; margin-top: 15px; overflow: hidden;
+}
+
+.field-group-mini { display: flex; flex-direction: column; gap: 5px; }
+
+/* Estiramiento del editor */
+.editor-container { flex: 1; display: flex; flex-direction: column; }
+.editor-container label { color: #a8a8a7; font-size: 0.7rem; font-weight: bold; }
+
+.ams-textarea-xl { 
+  flex: 1; background: #051419; border: 1px solid #1a4d5e; color: #2ecc71; 
+  padding: 20px; border-radius: 8px; outline: none; resize: none;
+  font-family: 'Consolas', 'Monaco', monospace; font-size: 1.25rem; line-height: 1.6;
+}
+
+.modal-footer { display: flex; justify-content: flex-end; gap: 15px; margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px; }
+
+/* Resultados */
 .results-area { flex: 1; background: #051419; border: 1px solid #1a4d5e; border-radius: 10px; padding: 20px; overflow: auto; }
 .ams-table { width: 100%; border-collapse: collapse; color: #ccc; font-size: 0.85rem; }
 .ams-table th { color: #ffd700; background: #0e313c; padding: 12px; text-align: left; position: sticky; top: 0; }

@@ -149,7 +149,7 @@ const guardar = (seccion) => {
 }
 
 .capsule-title {
-  color: #ffd700;
+  color: #9b9b9a;
   font-size: 1.1rem !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   padding-bottom: 10px;
@@ -165,7 +165,7 @@ const guardar = (seccion) => {
 
 .selector-label {
   font-size: 0.8rem;
-  color: #ffd700;
+  color: #9b9b9a;
   margin-bottom: 5px;
   font-weight: bold;
 }
