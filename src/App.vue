@@ -1,17 +1,61 @@
+<script setup>
+import { ref } from 'vue';
+
+// Estado para controlar si el menú está comprimido o no
+// Lo guardamos en localStorage para que recuerde la preferencia del usuario
+const isCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true');
+
+const toggleSidebar = () => {
+  isCollapsed.value = !isCollapsed.value;
+  localStorage.setItem('sidebar_collapsed', isCollapsed.value);
+};
+</script>
+
 <template>
   <div class="app-container">
-    <nav class="sidebar">
+    <nav class="sidebar" :class="{ 'collapsed': isCollapsed }">
+      
       <div class="sidebar-header">
-        <img src="/logo2.webp" alt="AMSYSTEM" class="sidebar-logo">
+        <img v-if="!isCollapsed" src="/logo2.webp" alt="AMSYSTEM" class="sidebar-logo">
+        <div v-else class="logo-mini">AMS</div>
       </div>
 
       <ul class="nav-links">
-        <li><router-link to="/">INICIO</router-link></li>
-        <li><router-link to="/sql">Vista SQL</router-link></li>
-        <li><router-link to="/traspaso">Vista Traspaso</router-link></li>
-        <li><router-link to="/parametros">Vista Parámetros</router-link></li>
-    </ul>
+        <li>
+          <router-link to="/">
+            <span class="nav-icon">🏠</span>
+            <span v-show="!isCollapsed" class="nav-text">INICIO</span>
+          </router-link>
+        </li>
+        <li>
+          <router-link to="/sql">
+            <span class="nav-icon">📜</span>
+            <span v-show="!isCollapsed" class="nav-text">VISTA SQL</span>
+          </router-link>
+        </li>
+        <li>
+          <router-link to="/traspaso">
+            <span class="nav-icon">🚀</span>
+            <span v-show="!isCollapsed" class="nav-text">VISTA TRASPASO</span>
+          </router-link>
+        </li>
+        <li>
+          <router-link to="/datos">
+            <span class="nav-icon">📊</span>
+            <span v-show="!isCollapsed" class="nav-text">VISTA DATOS</span>
+          </router-link>
+        </li>
+        <li>
+          <router-link to="/parametros">
+            <span class="nav-icon">⚙️</span>
+            <span v-show="!isCollapsed" class="nav-text">VISTA PARÁMETROS</span>
+          </router-link>
+        </li>
+      </ul>
 
+      <button class="toggle-btn" @click="toggleSidebar" :title="isCollapsed ? 'Expandir' : 'Comprimir'">
+        {{ isCollapsed ? '▶' : '◀' }}
+      </button>
     </nav>
 
     <main class="content">
@@ -21,12 +65,13 @@
 </template>
 
 <style>
-/* Estilos base para eliminar espacios blancos */
+/* --- ESTILOS BASE --- */
 html, body, #app {
   margin: 0;
   padding: 0;
   height: 100%;
   background-color: #0b3d4f;
+  font-family: 'Segoe UI', sans-serif;
 }
 
 .app-container {
@@ -34,62 +79,112 @@ html, body, #app {
   height: 100vh;
 }
 
-/* SIDEBAR - Estilo exacto de tu captura */
+/* --- SIDEBAR --- */
 .sidebar {
-  width: 260px;
-  background-color: #0d2b33; /* El tono azul petróleo oscuro */
+  width: 240px; /* Ancho expandido */
+  background-color: #0d2b33;
   display: flex;
   flex-direction: column;
   border-right: 1px solid rgba(255, 255, 255, 0.05);
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1); /* Transición suave */
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* --- ESTADO COMPRIMIDO --- */
+.sidebar.collapsed {
+  width: 70px; /* Ancho comprimido (solo iconos) */
 }
 
 .sidebar-header {
-  padding: 30px 20px;
+  padding: 30px 10px;
   text-align: center;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1); /* Línea divisoria tenue */
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  min-height: 50px;
 }
 
 .sidebar-logo {
-  max-width: 140px; /* Ajusta según el tamaño de tu imagen */
+  max-width: 120px;
   height: auto;
 }
 
+.logo-mini {
+  color: #3aa6ff;
+  font-weight: bold;
+  font-size: 0.8rem;
+}
+
+/* --- LINKS DE NAVEGACIÓN --- */
 .nav-links {
   list-style: none;
   padding: 0;
   margin: 20px 0;
+  flex-grow: 1;
 }
 
 .nav-links li {
-  margin: 5px 15px;
+  margin: 5px 10px;
 }
 
 .nav-links a {
-  display: block;
-  padding: 12px 20px;
-  color: #a0aec0; /* Color grisáceo para texto no activo */
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  color: #a0aec0;
   text-decoration: none;
-  font-size: 0.95rem;
-  text-align: center;
+  font-size: 0.85rem;
   transition: all 0.2s ease;
-  border-radius: 8px; /* Bordes redondeados como en la foto */
+  border-radius: 8px;
+  justify-content: flex-start;
 }
 
-/* ESTADO ACTIVO (Botón gris como en tu captura) */
+/* Centrar iconos cuando está comprimido */
+.sidebar.collapsed .nav-links a {
+  justify-content: center;
+  padding: 12px 0;
+}
+
+.nav-icon {
+  font-size: 1.2rem;
+  min-width: 30px;
+  text-align: center;
+}
+
+.nav-text {
+  margin-left: 10px;
+  white-space: nowrap;
+}
+
 .nav-links a.router-link-active {
-  background-color: #718096; /* El color gris del botón INICIO activo */
+  background-color: #718096;
   color: white;
   font-weight: bold;
 }
 
-.nav-links a:hover:not(.router-link-active) {
-  background-color: rgba(255, 255, 255, 0.05);
+/* --- BOTÓN TOGGLE (Esquina inferior) --- */
+.toggle-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: #a0aec0;
+  padding: 15px;
+  cursor: pointer;
+  width: 100%;
+  text-align: center;
+  font-size: 0.8rem;
+  transition: background 0.2s;
+}
+
+.toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
   color: white;
 }
 
+/* --- CONTENIDO PRINCIPAL --- */
 .content {
   flex: 1;
   overflow-y: auto;
   background-color: #0b3d4f;
+  transition: all 0.3s;
 }
 </style>

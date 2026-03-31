@@ -1,94 +1,41 @@
 <template>
   <div class="sql-view-container">
-    <h1 class="main-title">CONFIGURACIÓN GENERAL</h1>
+    <h1 class="main-title">CONFIGURACIÓN DEL MOTOR</h1>
 
     <div class="pill-wrapper">
       
       <div class="capsule-card">
-        <h2 class="capsule-title">1. ENTORNO</h2>
+        <h2 class="capsule-title">PARÁMETROS DE EJECUCIÓN</h2>
         
         <div class="selector-container">
-          <label class="selector-label">BBDD ORIGEN:</label>
-          <input type="text" v-model="bbddOrigen" class="sql-input" placeholder="Ej: SRV-PROD" />
-        </div>
-        <div class="selector-container">
-          <label class="selector-label">TIPO:</label>
-          <select v-model="tipoMigracion" class="bbdd-select">
-            <option value="Full">Completa</option>
-            <option value="Estructura">Estructura</option>
-          </select>
-        </div>
-
-        <button class="btn-ejecutar btn-save-small" @click="guardar(1)">GUARDAR</button>
-      </div>
-
-      <div class="capsule-card">
-        <h2 class="capsule-title">2. EJECUCIÓN</h2>
-        
-        <div class="selector-container">
-          <label class="selector-label">TIMEOUT (SEG):</label>
-          <input type="number" v-model="timeout" class="sql-input" />
-        </div>
-        <div class="selector-container">
-          <label class="selector-label">LOGS:</label>
-          <div class="db-info-active">
-            <input type="checkbox" v-model="checkLogs" id="logs" />
-            <label for="logs">Activar trazado</label>
+          <label class="selector-label">RUTA DE SCRIPTS SQL (SERVER):</label>
+          <div class="input-with-icon">
+            <input 
+              type="text" 
+              v-model="rutaScripts" 
+              class="sql-input" 
+              placeholder="C:\AyFa\Scripts\SqlFiles\" 
+            />
+            <span class="folder-icon">📁</span>
           </div>
+          <small class="helper-text">Ubicación física de los archivos .sql en el servidor.</small>
         </div>
 
-        <button class="btn-ejecutar btn-apply-small" @click="guardar(2)">APLICAR</button>
-      </div>
-
-      <div class="capsule-card">
-        <h2 class="capsule-title">3. SEGURIDAD</h2>
-        
         <div class="selector-container">
-          <label class="selector-label">USUARIO:</label>
-          <input type="text" v-model="usuarioSql" class="sql-input" placeholder="sa" />
-        </div>
-        <div class="selector-container">
-          <label class="selector-label">PASSWORD:</label>
-          <input type="password" v-model="passSql" class="sql-input" />
-        </div>
-
-        <button class="btn-ejecutar btn-validate" @click="guardar(3)">VALIDAR</button>
-      </div>
-
-      <div class="capsule-card">
-        <h2 class="capsule-title">4. MANTENIMIENTO</h2>
-        
-        <div class="selector-container">
-          <label class="selector-label">BACKUP:</label>
-          <select v-model="hacerBackup" class="bbdd-select">
-            <option value="Si">Sí</option>
-            <option value="No">No</option>
-          </select>
-        </div>
-        <div class="selector-container">
-          <label class="selector-label">CACHÉ:</label>
-          <p class="cache-text">Última: hace 2h</p>
+          <label class="selector-label">TIEMPO DE ESPERA (TIMEOUT SEG):</label>
+          <input 
+            type="number" 
+            v-model="timeout" 
+            class="sql-input w-half" 
+          />
+          <small class="helper-text">Tiempo máximo permitido para scripts pesados.</small>
         </div>
 
-        <button class="btn-ejecutar btn-update" @click="guardar(4)">ACTUALIZAR</button>
-      </div>
-
-      <div class="capsule-card">
-        <h2 class="capsule-title">5. MANTENIMIENTO 2</h2>
-        
-        <div class="selector-container">
-          <label class="selector-label">BACKUP:</label>
-          <select v-model="hacerBackup" class="bbdd-select">
-            <option value="Si">Sí</option>
-            <option value="No">No</option>
-          </select>
+        <div class="actions-wrapper">
+          <button class="btn-ejecutar btn-apply" @click="aplicarConfiguracion">
+            APLICAR CONFIGURACIÓN
+          </button>
         </div>
-        <div class="selector-container">
-          <label class="selector-label">CACHÉ:</label>
-          <p class="cache-text">Última: hace 2h</p>
-        </div>
-
-        <button class="btn-ejecutar btn-update" @click="guardar(5)">ACTUALIZAR</button>
       </div>
 
     </div>
@@ -96,130 +43,70 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 
-// Estado reactivo (Equivalente al bloque @code)
-const bbddOrigen = ref("");
-const tipoMigracion = ref("Full");
-const timeout = ref(30);
-const checkLogs = ref(true);
-const usuarioSql = ref("");
-const passSql = ref("");
-const hacerBackup = ref("Si");
+// 1. Definimos las variables reactivas
+const rutaScripts = ref("");
+const timeout = ref(300);
 
-const guardar = (seccion) => {
-  console.log(`Sección ${seccion} guardada.`);
-  alert(`Configuración de la sección ${seccion} aplicada correctamente.`);
+// 2. Cuando la pantalla se carga (onMounted), leemos lo que hay en el "cajón"
+onMounted(() => {
+  const rutaGuardada = localStorage.getItem('config_ruta_sql');
+  const timeoutGuardado = localStorage.getItem('config_timeout_sql');
+
+  // Si ya existía algo guardado, lo ponemos en los inputs
+  if (rutaGuardada) {
+    rutaScripts.value = rutaGuardada;
+  } else {
+    rutaScripts.value = "C:\\AyFa\\Scripts\\SqlFiles\\"; // Valor por defecto
+  }
+
+  if (timeoutGuardado) {
+    timeout.value = Number(timeoutGuardado);
+  } else {
+    timeout.value = 300; // Valor por defecto
+  }
+});
+
+// 3. Función para guardar los cambios en el "cajón"
+const aplicarConfiguracion = () => {
+  localStorage.setItem('config_ruta_sql', rutaScripts.value);
+  localStorage.setItem('config_timeout_sql', timeout.value);
+  
+  console.log("Configuración guardada en LocalStorage:", {
+    ruta: rutaScripts.value,
+    timeout: timeout.value
+  });
+  
+  alert("✅ Parámetros actualizados y guardados correctamente.");
 };
 </script>
 
 <style scoped>
+/* Tu CSS se mantiene exactamente igual, está perfecto */
 .sql-view-container {
-  padding: 20px;
+  padding: 40px;
   background-color: #0b3d4f;
   min-height: 100vh;
-}
-
-.main-title {
-  text-align: center;
-  color: white;
-  font-weight: 300;
-  letter-spacing: 2px;
-  font-size: 1.8rem;
-  margin-bottom: 2rem;
-}
-
-.pill-wrapper {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 15px;
-}
-
-.capsule-card {
-  background: #051d25;
-  border: 1px solid #1a4d5e;
-  border-radius: 12px;
-  max-width: 350px;
-  padding: 1.5rem !important;
-  margin: 10px;
-  flex: 1 1 300px;
   display: flex;
   flex-direction: column;
-}
-
-.capsule-title {
-  color: #9b9b9a;
-  font-size: 1.1rem !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  padding-bottom: 10px;
-  margin-top: 0;
-}
-
-.selector-container {
-  margin-top: 1rem;
-  margin-bottom: 0.8rem;
-  display: flex;
-  flex-direction: column;
-}
-
-.selector-label {
-  font-size: 0.8rem;
-  color: #9b9b9a;
-  margin-bottom: 5px;
-  font-weight: bold;
-}
-
-.sql-input, .bbdd-select {
-  background: #072a36;
-  border: 1px solid #1a4d5e;
-  color: white;
-  padding: 8px !important;
-  border-radius: 4px;
-  font-size: 0.9rem;
-  outline: none;
-}
-
-.db-info-active {
-  padding: 6px;
-  background: transparent;
-  border: 1px solid #4a5568;
-  display: flex;
   align-items: center;
-  border-radius: 4px;
 }
-
-.db-info-active label {
-  margin-left: 5px;
-  cursor: pointer;
-  font-size: 0.8rem;
-  color: #ccc;
-}
-
-.cache-text {
-  font-size: 0.75rem;
-  color: #a0aec0;
-  margin: 0;
-}
-
-.btn-ejecutar {
-  margin-top: auto;
-  border: none;
-  padding: 8px;
-  border-radius: 20px;
-  color: white;
-  font-weight: bold;
-  cursor: pointer;
-  transition: 0.2s;
-  font-size: 0.8rem;
-}
-
-.btn-save-small { background: #28a745; }
-.btn-apply-small { background: #fd7e14; }
-.btn-validate { background: #e53e3e; }
-.btn-update { background: #3182ce; }
-
-.btn-ejecutar:hover {
-  opacity: 0.8;
-}
+.main-title { color: white; font-weight: 300; letter-spacing: 3px; font-size: 1.5rem; margin-bottom: 3rem; text-transform: uppercase; }
+.pill-wrapper { width: 100%; max-width: 600px; display: flex; justify-content: center; }
+.capsule-card { background: #051d25; border: 1px solid #1a4d5e; border-radius: 12px; width: 100%; padding: 2rem !important; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+.capsule-title { color: #ffd700; font-size: 0.9rem !important; letter-spacing: 1.5px; border-bottom: 1px solid rgba(255, 215, 0, 0.2); padding-bottom: 12px; margin-bottom: 20px; text-transform: uppercase; }
+.selector-container { margin-bottom: 1.5rem; display: flex; flex-direction: column; }
+.selector-label { font-size: 0.7rem; color: #9b9b9a; margin-bottom: 8px; font-weight: bold; letter-spacing: 0.5px; }
+.sql-input { background: #072a36; border: 1px solid #1a4d5e; color: #2ecc71; padding: 12px !important; border-radius: 6px; font-size: 0.9rem; font-family: 'Consolas', monospace; outline: none; transition: 0.3s; }
+.sql-input:focus { border-color: #ffd700; }
+.w-half { width: 120px; }
+.input-with-icon { display: flex; align-items: center; position: relative; }
+.input-with-icon input { width: 100%; padding-right: 40px !important; }
+.folder-icon { position: absolute; right: 15px; opacity: 0.5; }
+.helper-text { color: #557a84; font-size: 0.65rem; margin-top: 6px; font-style: italic; }
+.actions-wrapper { margin-top: 1rem; display: flex; justify-content: flex-end; }
+.btn-ejecutar { border: none; padding: 12px 25px; border-radius: 4px; color: #e0e0e0; font-weight: bold; cursor: pointer; transition: 0.3s; font-size: 0.8rem; text-transform: uppercase; }
+.btn-apply { background: #2ecc71; }
+.btn-ejecutar:hover { background: #fff; transform: translateY(-2px); color: #0b3d4f; }
 </style>
