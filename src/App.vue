@@ -1,10 +1,13 @@
 <script setup>
 import { ref } from 'vue';
 
+// --- LÓGICA DEL SIDEBAR ---
+
 // Estado para controlar si el menú está comprimido o no
-// Lo guardamos en localStorage para que recuerde la preferencia del usuario
+// Lo recuperamos de localStorage para que la interfaz se mantenga como el usuario la dejó
 const isCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true');
 
+// Función para alternar el estado del sidebar y guardarlo en el navegador
 const toggleSidebar = () => {
   isCollapsed.value = !isCollapsed.value;
   localStorage.setItem('sidebar_collapsed', isCollapsed.value);
@@ -45,6 +48,14 @@ const toggleSidebar = () => {
             <span v-show="!isCollapsed" class="nav-text">VISTA DATOS</span>
           </router-link>
         </li>
+
+        <li>
+          <router-link to="/visualizador">
+            <span class="nav-icon">🖼️</span>
+            <span v-show="!isCollapsed" class="nav-text">VISUALIZADOR</span>
+          </router-link>
+        </li>
+
         <li>
           <router-link to="/parametros">
             <span class="nav-icon">⚙️</span>
@@ -65,13 +76,13 @@ const toggleSidebar = () => {
 </template>
 
 <style>
-/* --- ESTILOS BASE --- */
+/* --- ESTILOS BASE Y RESET --- */
 html, body, #app {
   margin: 0;
   padding: 0;
   height: 100%;
   background-color: #0b3d4f;
-  font-family: 'Segoe UI', sans-serif;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
 .app-container {
@@ -79,21 +90,21 @@ html, body, #app {
   height: 100vh;
 }
 
-/* --- SIDEBAR --- */
+/* --- SIDEBAR (BARRA LATERAL) --- */
 .sidebar {
-  width: 240px; /* Ancho expandido */
+  width: 240px; 
   background-color: #0d2b33;
   display: flex;
   flex-direction: column;
   border-right: 1px solid rgba(255, 255, 255, 0.05);
-  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1); /* Transición suave */
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1); /* Transición suave de ancho */
   position: relative;
   flex-shrink: 0;
 }
 
-/* --- ESTADO COMPRIMIDO --- */
+/* Estado comprimido: solo caben los iconos */
 .sidebar.collapsed {
-  width: 70px; /* Ancho comprimido (solo iconos) */
+  width: 70px;
 }
 
 .sidebar-header {
@@ -114,7 +125,7 @@ html, body, #app {
   font-size: 0.8rem;
 }
 
-/* --- LINKS DE NAVEGACIÓN --- */
+/* --- ESTILOS DE LOS LINKS --- */
 .nav-links {
   list-style: none;
   padding: 0;
@@ -138,7 +149,7 @@ html, body, #app {
   justify-content: flex-start;
 }
 
-/* Centrar iconos cuando está comprimido */
+/* Cuando el sidebar está comprimido, centramos los iconos */
 .sidebar.collapsed .nav-links a {
   justify-content: center;
   padding: 12px 0;
@@ -152,16 +163,22 @@ html, body, #app {
 
 .nav-text {
   margin-left: 10px;
-  white-space: nowrap;
+  white-space: nowrap; /* Evita que el texto se rompa en dos líneas al comprimir */
 }
 
+/* Estilo para el link que está activo actualmente */
 .nav-links a.router-link-active {
   background-color: #718096;
   color: white;
   font-weight: bold;
 }
 
-/* --- BOTÓN TOGGLE (Esquina inferior) --- */
+.nav-links a:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #3aa6ff;
+}
+
+/* --- BOTÓN DE CONTROL (FOOTER DEL SIDEBAR) --- */
 .toggle-btn {
   background: rgba(255, 255, 255, 0.05);
   border: none;
@@ -180,10 +197,10 @@ html, body, #app {
   color: white;
 }
 
-/* --- CONTENIDO PRINCIPAL --- */
+/* --- ÁREA DE CONTENIDO PRINCIPAL --- */
 .content {
   flex: 1;
-  overflow-y: auto;
+  overflow-y: auto; /* Permite scroll si el contenido es largo */
   background-color: #0b3d4f;
   transition: all 0.3s;
 }

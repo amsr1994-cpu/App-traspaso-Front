@@ -7,9 +7,10 @@ const apiBase = 'http://localhost:5179/api/ConsultasSql';
 const servidorActual = ref(localStorage.getItem('config_ruta_sql') || 'localhost');
 
 const listaBBDD = ref([]);
-const listaTablas = ref([]);
+const listaTablas = ref([]);       // Solo guardará las tablas que pasen el filtro
 const datos = ref([]);
 const columnas = ref([]);
+const tablasConfiguradas = ref([]); // La "whitelist" cargada desde el servidor
 
 // --- ESTADO PAGINACIÓN Y FILTROS ---
 const dbSeleccionada = ref('');
@@ -17,58 +18,64 @@ const tablaSeleccionada = ref('');
 const paginaActual = ref(1);
 const registrosPorPagina = ref(25);
 const totalRegistros = ref(0);
-
-// Objeto para almacenar filtros por cada columna { "Nombre": "Juan" }
 const filtrosColumnas = ref({}); 
 const cargando = ref(false);
 
-// --- 2. MOTOR DE DETECCIÓN Y ACCIONES ---
+// --- ESTADO MODAL DE TRASPASO ---
+const mostrarModalTraspaso = ref(false);
+const dbVipPrincipal = ref('');
+const dbVipDocumentos = ref('');
+const procesandoTraspaso = ref(false);
 
-/**
- * Detecta si un valor Base64 corresponde a una Imagen (JPEG/PNG).
- */
-const esImagenBase64 = (valor) => {
-  if (typeof valor !== 'string') return false;
-  // Cabezales: /9j/ es JPEG, iVBORw0KGgo es PNG
-  return valor.startsWith('/9j/') || valor.startsWith('iVBORw0KGgo');
+// --- 2. MOTOR DE DETECCIÓN Y DESCARGAS ---
+
+const detectarTipoContenido = (valor) => {
+  if (typeof valor !== 'string' || valor.length < 20) return 'texto';
+  const texto = valor.trim();
+  if (texto.startsWith('/9j/') || texto.startsWith('iVBORw0KGgo')) return 'imagen';
+  if (texto.includes('JVBERi0')) return 'pdf';
+  if (texto.startsWith('e1xydGYx')) return 'rtf';
+  if (texto.startsWith('0M8R4KGx')) return 'word_doc';
+  return 'texto';
 };
 
-/**
- * Detecta si un valor Base64 corresponde a un PDF (Empieza por JVBERi0).
- */
-const esPdfBase64 = (valor) => {
-  if (typeof valor !== 'string') return false;
-  return valor.startsWith('JVBERi0');
-};
-
-/**
- * MEJORA: Función para descargar el archivo PDF desde el navegador.
- * Crea un enlace temporal con el contenido binario para forzar la descarga.
- */
-const descargarPDF = (base64) => {
+const descargarArchivo = (base64, mime, ext) => {
   try {
-    const link = document.createElement('a');
-    // Creamos una URL de datos indicando que es application/pdf
-    link.href = `data:application/pdf;base64,${base64}`;
-    // Sugerimos un nombre para el archivo descargado
-    link.download = `Documento_${Date.now()}.pdf`;
-    // Simulamos un clic para lanzar la descarga
+    const link = document.createElement("a");
+    const cleanBase64 = base64.trim();
+    link.href = `data:${mime};base64,${cleanBase64}`;
+    link.download = `Documento_${Date.now()}.${ext}`;
+    document.body.appendChild(link);
     link.click();
-  } catch (e) {
-    console.error("Error al descargar PDF:", e);
-    alert("Error al intentar descargar el documento PDF.");
+    document.body.removeChild(link);
+  } catch (err) {
+    alert("No se pudo procesar el archivo.");
   }
 };
 
-// --- 3. LÓGICA DE CARGA (API) ---
+// --- 3. LÓGICA DE CARGA DE DATOS ---
+
+const cargarConfiguracionBinaria = async () => {
+  try {
+    const res = await axios.get(`${apiBase}/config-tablas-binarias`);
+    tablasConfiguradas.value = res.data.map(linea => {
+      const partes = linea.split('|');
+      return { dbBinaria: partes[0].toLowerCase(), tabla: partes[1].toLowerCase() };
+    });
+  } catch (e) { console.error("Error al cargar configuración."); }
+};
 
 const cargarBases = async () => {
   try {
     const res = await axios.get(`${apiBase}/databases?ruta=${servidorActual.value}`);
     listaBBDD.value = res.data;
-  } catch (e) { console.error("Error cargando DBs", e); }
+  } catch (e) { console.error("Error", e); }
 };
 
+/**
+ * MODIFICADO: Filtro estricto. 
+ * Solo se añaden a listaTablas aquellas que existan en tablasConfiguradas.
+ */
 const cargarTablas = async () => {
   if (!dbSeleccionada.value) return;
   cargando.value = true;
@@ -76,7 +83,14 @@ const cargarTablas = async () => {
   listaTablas.value = [];
   try {
     const res = await axios.get(`${apiBase}/tables?dbName=${dbSeleccionada.value}&ruta=${servidorActual.value}`);
-    listaTablas.value = res.data;
+    
+    // Filtramos: Solo permitimos tablas que coincidan en Nombre y Base de Datos
+    listaTablas.value = res.data.filter(nombreTabla => {
+      return tablasConfiguradas.value.some(conf => 
+        conf.dbBinaria === dbSeleccionada.value.toLowerCase() &&
+        conf.tabla === nombreTabla.toLowerCase()
+      );
+    });
   } finally { cargando.value = false; }
 };
 
@@ -93,25 +107,63 @@ const cargarDatos = async (nuevaPagina = 1) => {
     if (columnas.value.length === 0 && datos.value.length > 0) {
       columnas.value = Object.keys(datos.value[0]);
     }
-  } catch (e) {
-    console.error("Error al cargar datos", e);
-    datos.value = [];
-  } finally { cargando.value = false; }
+  } catch (e) { datos.value = []; } finally { cargando.value = false; }
 };
 
-const seleccionarTabla = (tabla) => {
-  tablaSeleccionada.value = tabla;
+const seleccionarTabla = (tablaNombre) => {
+  tablaSeleccionada.value = tablaNombre;
   filtrosColumnas.value = {}; 
   columnas.value = [];       
   cargarDatos(1);
 };
 
-const limpiarTodosLosFiltros = () => {
-  filtrosColumnas.value = {};
-  cargarDatos(1);
+// --- 4. ACCIÓN DE TRASPASO ---
+
+const abrirTraspaso = () => {
+  if (!dbSeleccionada.value || !tablaSeleccionada.value) {
+    alert("Selecciona primero una base de datos y una tabla.");
+    return;
+  }
+  mostrarModalTraspaso.value = true;
 };
 
-onMounted(cargarBases);
+// Versión blindada de tu función ejecutarTraspaso
+const ejecutarTraspaso = async () => {
+  if (!dbVipPrincipal.value || !dbVipDocumentos.value) {
+    alert("Completa las bases de datos de destino.");
+    return;
+  }
+
+  procesandoTraspaso.value = true;
+  try {
+    await axios.post(`${apiBase}/ejecutar-traspaso-binario`, {
+      // Usamos PascalCase para asegurar compatibilidad total con C#
+      Ruta: servidorActual.value,
+      DbVipPrincipal: dbVipPrincipal.value,
+      DbVipDocumentos: dbVipDocumentos.value,
+      DbOrigen: dbSeleccionada.value,
+      TablaOrigen: tablaSeleccionada.value,
+      DbPrincipalOrigen: "DatosResidencia_001_01", 
+      ColumnaId: "IDFotoEnser",                    
+      ColumnaArchivo: "FotoEnser"                  
+    });
+
+    alert("✅ Traspaso finalizado con éxito.");
+    mostrarModalTraspaso.value = false;
+  } catch (e) {
+    // TIP DE ORO: Captura el error real que viene del servidor
+    const mensajeError = e.response?.data?.error || e.message;
+    console.error("Error detallado:", e.response?.data);
+    alert(`❌ Error: ${mensajeError}`);
+  } finally {
+    procesandoTraspaso.value = false;
+  }
+};
+
+onMounted(async () => {
+  await cargarConfiguracionBinaria(); // Cargamos la whitelist antes de las tablas
+  cargarBases();
+});
 </script>
 
 <template>
@@ -126,10 +178,20 @@ onMounted(cargarBases);
       </div>
       
       <div class="table-list-container">
-        <h3>TABLAS</h3>
+        <h3>TABLAS CONFIGURADAS</h3>
         <ul class="table-list">
-          <li v-for="t in listaTablas" :key="t" :class="{ active: tablaSeleccionada === t }" @click="seleccionarTabla(t)">
-            📊 {{ t }}
+          <li 
+            v-for="t in listaTablas" 
+            :key="t" 
+            :class="{ active: tablaSeleccionada === t }" 
+            @click="seleccionarTabla(t)"
+            :title="t"
+          >
+            <span class="is-priority">📊</span> {{ t }}
+          </li>
+          
+          <li v-if="dbSeleccionada && listaTablas.length === 0" class="empty-msg">
+            No hay tablas serializadas para esta base de datos.
           </li>
         </ul>
       </div>
@@ -137,29 +199,27 @@ onMounted(cargarBases);
 
     <main class="data-area">
       <header class="data-header">
-        <div class="header-info">
+        <div class="header-left">
           <h2>Tabla: <span class="highlight">{{ tablaSeleccionada || '---' }}</span></h2>
-          <span class="total-count" v-if="totalRegistros">({{ totalRegistros }} registros)</span>
         </div>
 
-        <div class="controls" v-if="tablaSeleccionada">
-          <button @click="limpiarTodosLosFiltros" class="btn-reset">Limpiar Filtros</button>
+        <div class="header-center" v-if="tablaSeleccionada">
+          <button class="btn-traspasar" @click="abrirTraspaso">
+            <span class="btn-icon">📂</span> TRASPASAR INFORMACIÓN
+          </button>
+        </div>
+
+        <div class="header-right" v-if="tablaSeleccionada">
           <div class="pagination-btns">
             <button @click="cargarDatos(paginaActual - 1)" :disabled="paginaActual <= 1 || cargando">◀</button>
             <span class="page-info">Pág. {{ paginaActual }}</span>
             <button @click="cargarDatos(paginaActual + 1)" :disabled="(paginaActual * registrosPorPagina) >= totalRegistros || cargando">▶</button>
           </div>
-          <select v-model="registrosPorPagina" @change="cargarDatos(1)" class="limit-select">
-            <option :value="25">25 filas</option>
-            <option :value="50">50 filas</option>
-            <option :value="100">100 filas</option>
-          </select>
         </div>
       </header>
 
       <div class="grid-container">
         <div v-if="cargando" class="loader-overlay">⌛ Consultando...</div>
-        
         <table v-if="datos.length > 0" class="data-table">
           <thead>
             <tr><th v-for="col in columnas" :key="col">{{ col }}</th></tr>
@@ -172,127 +232,107 @@ onMounted(cargarBases);
           <tbody>
             <tr v-for="(fila, idx) in datos" :key="idx">
               <td v-for="col in columnas" :key="col">
-                
-                <template v-if="esImagenBase64(fila[col])">
+                <template v-if="detectarTipoContenido(fila[col]) === 'imagen'">
                   <div class="smart-cell">
-                    <img :src="`data:image/jpeg;base64,${fila[col]}`" class="mini-img" title="Pasa el ratón para ampliar" />
+                    <img :src="`data:image/jpeg;base64,${fila[col]}`" class="mini-img" />
                     <span class="badge b-foto">FOTO</span>
                   </div>
                 </template>
-                
-                <template v-else-if="esPdfBase64(fila[col])">
-                  <div class="smart-cell pdf-bg">
+                <template v-else-if="detectarTipoContenido(fila[col]) === 'pdf'">
+                  <div class="smart-cell">
                     <span class="icon-doc">📕</span>
-                    <button class="btn-action btn-download-pdf" @click="descargarPDF(fila[col])">
-                      DESCARGAR PDF
-                    </button>
-                    <span class="badge b-pdf">PDF</span>
+                    <button class="btn-micro" @click="descargarArchivo(fila[col], 'application/pdf', 'pdf')">PDF</button>
                   </div>
                 </template>
-                
+                <template v-else-if="detectarTipoContenido(fila[col]) === 'word_doc'">
+                  <div class="smart-cell">
+                    <span class="icon-doc">📝</span>
+                    <button class="btn-micro" @click="descargarArchivo(fila[col], 'application/msword', 'doc')">DOC</button>
+                  </div>
+                </template>
                 <template v-else>
                   <span class="normal-text">{{ fila[col] }}</span>
                 </template>
-
               </td>
             </tr>
           </tbody>
         </table>
-
-        <div v-else-if="!cargando" class="empty-msg">
-          {{ tablaSeleccionada ? 'No hay registros.' : 'Selecciona una tabla.' }}
-        </div>
       </div>
     </main>
+
+    <div v-if="mostrarModalTraspaso" class="modal-overlay">
+      <div class="modal-content">
+        <h3>CONFIGURAR DESTINO RESITEVIP</h3>
+        <div class="m-body">
+          <label>B.D. PRINCIPAL</label>
+          <select v-model="dbVipPrincipal" class="m-select">
+            <option value="">-- Seleccionar --</option>
+            <option v-for="db in listaBBDD" :key="db" :value="db">{{ db }}</option>
+          </select>
+          <label>B.D. DOCUMENTOS</label>
+          <select v-model="dbVipDocumentos" class="m-select">
+            <option value="">-- Seleccionar --</option>
+            <option v-for="db in listaBBDD" :key="db" :value="db">{{ db }}</option>
+          </select>
+        </div>
+        <div class="m-footer">
+          <button @click="mostrarModalTraspaso = false" class="btn-m-cancel">CERRAR</button>
+          <button @click="ejecutarTraspaso" class="btn-m-confirm" :disabled="procesandoTraspaso">
+            {{ procesandoTraspaso ? 'TRASPASANDO...' : 'INICIAR TRASPASO' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
-/* Estilos Base heredados */
-.data-manager { display: flex; height: 100vh; background: #0b3d4f; color: white; overflow: hidden; font-size: 0.75rem; }
+/* ESTRUCTURA GENERAL MANTENIDA */
+.data-manager { display: flex; height: 100vh; background: #0b3d4f; color: white; overflow: hidden; font-size: 0.75rem; position: relative; }
+
 .sidebar { width: 240px; background: #072a36; border-right: 1px solid #1a4d5e; display: flex; flex-direction: column; height: 100%; }
 .sidebar-header { padding: 12px; border-bottom: 1px solid #1a4d5e; flex-shrink: 0; }
 .db-select { width: 100%; background: #051419; color: white; border: 1px solid #1a4d5e; padding: 4px; font-size: 0.75rem; border-radius: 4px; }
+
 .table-list-container { flex: 1; overflow-y: auto; min-height: 0; padding-bottom: 20px; }
-.table-list li { padding: 6px 15px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.03); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: 0.2s; }
-.table-list li:hover { background: rgba(255,255,255,0.05); color: #ffd700; }
+.table-list li { 
+  padding: 8px 15px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.03);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
+}
 .table-list li.active { background: #1a4d5e; color: #ffd700; border-left: 3px solid #ffd700; }
 
+.is-priority { color: #ffd700; margin-right: 5px; }
+.empty-msg { color: #888; font-style: italic; padding: 20px !important; white-space: normal !important; text-align: center; }
+
+/* CABECERA GRID (BOTÓN GIGANTE CENTRADO) */
 .data-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-.data-header { padding: 8px 20px; background: #0e313c; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1a4d5e; flex-shrink: 0; }
+.data-header { 
+  padding: 15px 25px; background: #0e313c; display: grid;
+  grid-template-columns: 1fr auto 1fr; align-items: center; border-bottom: 2px solid #1a4d5e; 
+}
+.header-left h2 { margin: 0; font-size: 1.1rem; }
 .highlight { color: #2ecc71; font-weight: bold; }
+.header-right { display: flex; justify-content: flex-end; }
 
-.controls { display: flex; gap: 12px; align-items: center; }
-.btn-reset { background: #1a4d5e; border: 1px solid #e74c3c; color: #e74c3c; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 0.65rem; }
-.pagination-btns button { background: #1a4d5e; border: 1px solid #ffd700; color: #ffd700; padding: 2px 8px; border-radius: 4px; cursor: pointer; }
-.pagination-btns button:disabled { opacity: 0.3; cursor: not-allowed; }
-.limit-select { background: #051419; color: #ffd700; border: 1px solid #1a4d5e; font-size: 0.7rem; padding: 2px; border-radius: 4px; }
+.btn-traspasar { 
+  background: #3498db; border: none; color: white; padding: 12px 35px; border-radius: 8px; 
+  cursor: pointer; font-weight: bold; font-size: 0.95rem; text-transform: uppercase;
+  display: flex; align-items: center; gap: 12px; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
+  transition: all 0.3s ease;
+}
+.btn-traspasar:hover { background: #2980b9; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(52, 152, 219, 0.6); }
 
-/* Tabla y Filtros sticky */
-.grid-container { flex: 1; overflow: auto; position: relative; background: #051419; }
-.loader-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 100; color: #ffd700; }
+.grid-container { flex: 1; overflow: auto; background: #051419; }
 .data-table { width: 100%; border-collapse: collapse; }
-.data-table th { position: sticky; top: 0; background: #0d2b33; color: #ffd700; padding: 8px 12px; text-align: left; font-size: 0.65rem; border-bottom: 2px solid #1a4d5e; z-index: 10; }
-.data-table td { padding: 5px 12px; border-bottom: 1px solid rgba(255,255,255,0.05); white-space: nowrap; font-size: 0.7rem; color: #ccc; }
+.data-table th { position: sticky; top: 0; background: #0d2b33; color: #ffd700; padding: 10px; z-index: 10; }
+.data-table td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.05); }
 
-.filter-row th { top: 31px; background: #051419 !important; }
-.column-filter-input { width: 100%; background: #0b3d4f; border: 1px solid #1a4d5e; color: #2ecc71; font-size: 0.65rem; padding: 2px 4px; border-radius: 3px; outline: none; }
+.mini-img { max-height: 40px; border-radius: 4px; transition: 0.2s; cursor: pointer; }
+.mini-img:hover { transform: scale(5); position: relative; z-index: 100; box-shadow: 0 0 20px black; }
 
-/* --- NUEVOS ESTILOS PARA EL VISOR INTELIGENTE Y BINARIOS --- */
-.smart-cell { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+.btn-micro { background: #1a4d5e; border: 1px solid #ffd700; color: #ffd700; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
 
-/* MEJORA VISUAL: EFECTO ZOOM EN HOVER DE IMAGENES */
-.mini-img { 
-  max-height: 40px; /* Altura compacta en la tabla */
-  width: auto; 
-  border-radius: 4px; 
-  border: 1px solid #1a4d5e;
-  cursor: pointer;
-  /* Transición suave para el efecto zoom */
-  transition: transform 0.2s ease-in-out; 
-}
-
-/* Efecto al pasar el ratón por encima */
-.mini-img:hover { 
-  transform: scale(4); /* Ampliamos 4 veces su tamaño original */
-  z-index: 50;         /* Nos aseguramos de que aparezca por encima de otras celdas */
-  position: relative;  /* Necesario para que funcione z-index */
-}
-
-/* Estilos para PDF y Botones */
-.pdf-bg { 
-  background: rgba(231, 76, 60, 0.05); /* Tono rojizo suave de PDF */
-  border-radius: 4px; 
-  padding: 2px 6px; 
-}
-
-.btn-action {
-  border: none;
-  border-radius: 3px;
-  font-size: 0.6rem;
-  font-weight: bold;
-  cursor: pointer;
-  padding: 2px 8px;
-  text-transform: uppercase;
-  transition: 0.2s;
-}
-
-.btn-download-pdf {
-  background: #e74c3c; /* Rojo PDF corporativo */
-  color: white;
-}
-.btn-download-pdf:hover {
-  background: white;
-  color: #e74c3c;
-}
-
-/* Badges e Iconos */
-.badge { font-size: 0.5rem; padding: 1px 4px; border-radius: 3px; font-weight: bold; margin-left: auto; }
-.b-foto { background: #ffd700; color: #0b3d4f; }
-.b-pdf { background: #e74c3c; color: white; }
-
-.icon-doc { font-size: 1.1rem; }
-.normal-text { display: block; max-width: 400px; overflow: hidden; text-overflow: ellipsis; }
-
-.empty-msg { padding: 50px; text-align: center; color: #1a4d5e; font-style: italic; }
+.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 500; }
+.modal-content { background: #072a36; border: 1px solid #ffd700; padding: 25px; border-radius: 12px; width: 400px; }
+.m-select { background: #051419; color: #2ecc71; border: 1px solid #1a4d5e; padding: 8px; border-radius: 4px; outline: none; width: 100%; margin-bottom: 10px; }
 </style>

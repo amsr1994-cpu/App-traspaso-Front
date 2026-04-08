@@ -5,6 +5,7 @@ import TraspasoView from '../views/TraspasoView.vue'
 import ParametrosView from '../views/ParametrosView.vue'
 // 1. IMPORTAMOS LA NUEVA VISTA
 import DatosView from '../views/DatosView.vue' 
+import VisualView from '../views/VisualView.vue'
 
 const routes = [
   { path: '/', component: HomeView },
@@ -12,7 +13,8 @@ const routes = [
   { path: '/sql', component: SqlView },
   { path: '/parametros', component: ParametrosView },
   // 2. AÑADIMOS LA RUTA PARA DATOS
-  { path: '/datos', component: DatosView } 
+  { path: '/datos', component: DatosView },
+  { path: '/visualizador',name: 'visualizador',component: VisualView}
 ]
 
 const router = createRouter({
