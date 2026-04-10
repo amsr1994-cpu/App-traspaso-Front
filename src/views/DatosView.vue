@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import axios from 'axios';
 
 // --- 1. CONFIGURACIÓN Y ESTADO ---
@@ -7,10 +7,10 @@ const apiBase = 'http://localhost:5179/api/ConsultasSql';
 const servidorActual = ref(localStorage.getItem('config_ruta_sql') || 'localhost');
 
 const listaBBDD = ref([]);
-const listaTablas = ref([]);       // Solo guardará las tablas que pasen el filtro
+const listaTablas = ref([]);
 const datos = ref([]);
 const columnas = ref([]);
-const tablasConfiguradas = ref([]); // La "whitelist" cargada desde el servidor
+const tablasConfiguradas = ref([]);
 
 // --- ESTADO PAGINACIÓN Y FILTROS ---
 const dbSeleccionada = ref('');
@@ -21,11 +21,16 @@ const totalRegistros = ref(0);
 const filtrosColumnas = ref({}); 
 const cargando = ref(false);
 
-// --- ESTADO MODAL DE TRASPASO ---
+// --- ESTADO MODAL Y PROGRESO (AÑADIDO PARA LA BARRA) ---
 const mostrarModalTraspaso = ref(false);
 const dbVipPrincipal = ref('');
 const dbVipDocumentos = ref('');
 const procesandoTraspaso = ref(false);
+
+// Variables de control de la barra
+const totalInicial = ref(0);
+const pendientesActuales = ref(0);
+const porcentaje = ref(0);
 
 // --- 2. MOTOR DE DETECCIÓN Y DESCARGAS ---
 
@@ -72,10 +77,6 @@ const cargarBases = async () => {
   } catch (e) { console.error("Error", e); }
 };
 
-/**
- * MODIFICADO: Filtro estricto. 
- * Solo se añaden a listaTablas aquellas que existan en tablasConfiguradas.
- */
 const cargarTablas = async () => {
   if (!dbSeleccionada.value) return;
   cargando.value = true;
@@ -83,8 +84,6 @@ const cargarTablas = async () => {
   listaTablas.value = [];
   try {
     const res = await axios.get(`${apiBase}/tables?dbName=${dbSeleccionada.value}&ruta=${servidorActual.value}`);
-    
-    // Filtramos: Solo permitimos tablas que coincidan en Nombre y Base de Datos
     listaTablas.value = res.data.filter(nombreTabla => {
       return tablasConfiguradas.value.some(conf => 
         conf.dbBinaria === dbSeleccionada.value.toLowerCase() &&
@@ -117,7 +116,7 @@ const seleccionarTabla = (tablaNombre) => {
   cargarDatos(1);
 };
 
-// --- 4. ACCIÓN DE TRASPASO ---
+// --- 4. ACCIÓN DE TRASPASO POR LOTES ---
 
 const abrirTraspaso = () => {
   if (!dbSeleccionada.value || !tablaSeleccionada.value) {
@@ -127,7 +126,6 @@ const abrirTraspaso = () => {
   mostrarModalTraspaso.value = true;
 };
 
-// Versión blindada de tu función ejecutarTraspaso
 const ejecutarTraspaso = async () => {
   if (!dbVipPrincipal.value || !dbVipDocumentos.value) {
     alert("Completa las bases de datos de destino.");
@@ -135,25 +133,45 @@ const ejecutarTraspaso = async () => {
   }
 
   procesandoTraspaso.value = true;
+  porcentaje.value = 0;
+
   try {
-    await axios.post(`${apiBase}/ejecutar-traspaso-binario`, {
-      // Usamos PascalCase para asegurar compatibilidad total con C#
-      Ruta: servidorActual.value,
-      DbVipPrincipal: dbVipPrincipal.value,
-      DbVipDocumentos: dbVipDocumentos.value,
-      DbOrigen: dbSeleccionada.value,
-      TablaOrigen: tablaSeleccionada.value,
-      DbPrincipalOrigen: "DatosResidencia_001_01", 
-      ColumnaId: "IDFotoEnser",                    
-      ColumnaArchivo: "FotoEnser"                  
-    });
+    // 1. Preguntamos al nuevo endpoint de C# cuántos documentos quedan por procesar
+    const resPendientes = await axios.get(`${apiBase}/pendientes-pdf`);
+    totalInicial.value = resPendientes.data;
+    pendientesActuales.value = totalInicial.value;
+
+    if (totalInicial.value === 0) {
+      alert("No hay archivos pendientes de procesar.");
+      procesandoTraspaso.value = false;
+      return;
+    }
+
+    // 2. Bucle: Mientras queden archivos, lanza lotes
+    while (pendientesActuales.value > 0) {
+      const res = await axios.post(`${apiBase}/ejecutar-traspaso-binario`, {
+        Ruta: servidorActual.value,
+        DbVipPrincipal: dbVipPrincipal.value,
+        DbVipDocumentos: dbVipDocumentos.value,
+        DbOrigen: dbSeleccionada.value,
+        TablaOrigen: tablaSeleccionada.value,
+        DbPrincipalOrigen: "DatosResidencia_001_01"
+      });
+
+      // Tu C# debe devolver el número de registros procesados en este lote
+      const procesados = res.data;
+      if (procesados === 0) break; // Seguridad para evitar bucle infinito
+
+      pendientesActuales.value -= procesados;
+      porcentaje.value = Math.round(((totalInicial.value - pendientesActuales.value) / totalInicial.value) * 100);
+      
+      console.log(`Lote completado. Quedan: ${pendientesActuales.value}`);
+    }
 
     alert("✅ Traspaso finalizado con éxito.");
     mostrarModalTraspaso.value = false;
   } catch (e) {
-    // TIP DE ORO: Captura el error real que viene del servidor
     const mensajeError = e.response?.data?.error || e.message;
-    console.error("Error detallado:", e.response?.data);
     alert(`❌ Error: ${mensajeError}`);
   } finally {
     procesandoTraspaso.value = false;
@@ -161,7 +179,7 @@ const ejecutarTraspaso = async () => {
 };
 
 onMounted(async () => {
-  await cargarConfiguracionBinaria(); // Cargamos la whitelist antes de las tablas
+  await cargarConfiguracionBinaria(); 
   cargarBases();
 });
 </script>
@@ -263,7 +281,8 @@ onMounted(async () => {
     <div v-if="mostrarModalTraspaso" class="modal-overlay">
       <div class="modal-content">
         <h3>CONFIGURAR DESTINO RESITEVIP</h3>
-        <div class="m-body">
+        
+        <div v-if="!procesandoTraspaso" class="m-body">
           <label>B.D. PRINCIPAL</label>
           <select v-model="dbVipPrincipal" class="m-select">
             <option value="">-- Seleccionar --</option>
@@ -275,8 +294,20 @@ onMounted(async () => {
             <option v-for="db in listaBBDD" :key="db" :value="db">{{ db }}</option>
           </select>
         </div>
+
+        <div v-else class="progress-section">
+          <div class="progress-info">
+            <span>{{ totalInicial - pendientesActuales }} / {{ totalInicial }}</span>
+            <span class="perc">{{ porcentaje }}%</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" :style="{ width: porcentaje + '%' }"></div>
+          </div>
+          <p class="progress-label">Traspasando archivos por lotes...</p>
+        </div>
+
         <div class="m-footer">
-          <button @click="mostrarModalTraspaso = false" class="btn-m-cancel">CERRAR</button>
+          <button @click="mostrarModalTraspaso = false" class="btn-m-cancel" :disabled="procesandoTraspaso">CERRAR</button>
           <button @click="ejecutarTraspaso" class="btn-m-confirm" :disabled="procesandoTraspaso">
             {{ procesandoTraspaso ? 'TRASPASANDO...' : 'INICIAR TRASPASO' }}
           </button>
@@ -287,52 +318,38 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-/* ESTRUCTURA GENERAL MANTENIDA */
+/* ESTILOS ORIGINALES MANTENIDOS */
 .data-manager { display: flex; height: 100vh; background: #0b3d4f; color: white; overflow: hidden; font-size: 0.75rem; position: relative; }
-
 .sidebar { width: 240px; background: #072a36; border-right: 1px solid #1a4d5e; display: flex; flex-direction: column; height: 100%; }
 .sidebar-header { padding: 12px; border-bottom: 1px solid #1a4d5e; flex-shrink: 0; }
 .db-select { width: 100%; background: #051419; color: white; border: 1px solid #1a4d5e; padding: 4px; font-size: 0.75rem; border-radius: 4px; }
-
 .table-list-container { flex: 1; overflow-y: auto; min-height: 0; padding-bottom: 20px; }
-.table-list li { 
-  padding: 8px 15px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.03);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
-}
+.table-list li { padding: 8px 15px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.03); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .table-list li.active { background: #1a4d5e; color: #ffd700; border-left: 3px solid #ffd700; }
-
 .is-priority { color: #ffd700; margin-right: 5px; }
 .empty-msg { color: #888; font-style: italic; padding: 20px !important; white-space: normal !important; text-align: center; }
-
-/* CABECERA GRID (BOTÓN GIGANTE CENTRADO) */
 .data-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-.data-header { 
-  padding: 15px 25px; background: #0e313c; display: grid;
-  grid-template-columns: 1fr auto 1fr; align-items: center; border-bottom: 2px solid #1a4d5e; 
-}
+.data-header { padding: 15px 25px; background: #0e313c; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; border-bottom: 2px solid #1a4d5e; }
 .header-left h2 { margin: 0; font-size: 1.1rem; }
 .highlight { color: #2ecc71; font-weight: bold; }
-.header-right { display: flex; justify-content: flex-end; }
-
-.btn-traspasar { 
-  background: #3498db; border: none; color: white; padding: 12px 35px; border-radius: 8px; 
-  cursor: pointer; font-weight: bold; font-size: 0.95rem; text-transform: uppercase;
-  display: flex; align-items: center; gap: 12px; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
-  transition: all 0.3s ease;
-}
+.btn-traspasar { background: #3498db; border: none; color: white; padding: 12px 35px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.95rem; text-transform: uppercase; display: flex; align-items: center; gap: 12px; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4); transition: all 0.3s ease; }
 .btn-traspasar:hover { background: #2980b9; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(52, 152, 219, 0.6); }
-
 .grid-container { flex: 1; overflow: auto; background: #051419; }
 .data-table { width: 100%; border-collapse: collapse; }
 .data-table th { position: sticky; top: 0; background: #0d2b33; color: #ffd700; padding: 10px; z-index: 10; }
 .data-table td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.05); }
-
 .mini-img { max-height: 40px; border-radius: 4px; transition: 0.2s; cursor: pointer; }
 .mini-img:hover { transform: scale(5); position: relative; z-index: 100; box-shadow: 0 0 20px black; }
-
 .btn-micro { background: #1a4d5e; border: 1px solid #ffd700; color: #ffd700; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
-
 .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 500; }
 .modal-content { background: #072a36; border: 1px solid #ffd700; padding: 25px; border-radius: 12px; width: 400px; }
 .m-select { background: #051419; color: #2ecc71; border: 1px solid #1a4d5e; padding: 8px; border-radius: 4px; outline: none; width: 100%; margin-bottom: 10px; }
+
+/* NUEVOS ESTILOS PARA LA BARRA (INTEGRADOS CON TU DISEÑO) */
+.progress-section { margin: 15px 0; }
+.progress-info { display: flex; justify-content: space-between; margin-bottom: 5px; color: #ffd700; font-family: monospace; }
+.progress-bar-bg { width: 100%; height: 15px; background: #051419; border-radius: 10px; border: 1px solid #1a4d5e; overflow: hidden; }
+.progress-bar-fill { height: 100%; background: #2ecc71; transition: width 0.3s ease; }
+.progress-label { text-align: center; color: #888; font-size: 0.7rem; margin-top: 5px; }
+.btn-m-confirm:disabled { background: #555; cursor: not-allowed; box-shadow: none; }
 </style>

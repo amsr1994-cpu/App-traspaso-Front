@@ -19,18 +19,31 @@ const procesandoTodo = ref(false);   // Estado durante ejecución masiva de scri
  */
 const inicializarVista = async () => {
   cargando.value = true;
+  console.log("🔍 Iniciando carga de datos...");
+  
   try {
-    // A. Obtener bases de datos para los selectores
-    const resDBs = await axios.get(`${apiBase}/databases?ruta=${servidorActual.value}`);
-    listaBBDD.value = resDBs.data;
+    // 1. Cargamos las DBs (si falla esto, que no pare lo demás)
+    try {
+      const resDBs = await axios.get(`${apiBase}/databases?ruta=${servidorActual.value}`);
+      listaBBDD.value = resDBs.data;
+      console.log("✅ DBs cargadas:", listaBBDD.value.length);
+    } catch (e) { console.error("❌ Fallaron las DBs:", e.message); }
 
-    // B. Obtener archivos .sql y sus asociaciones persistidas
+    // 2. Cargamos los archivos SQL (INDIVIDUALMENTE para que no falle el equipo)
     const resFiles = await axios.get(`${apiBase}?t=${Date.now()}`);
-    const resAsoc = await axios.get(`${apiBase}/asociaciones?t=${Date.now()}`);
-    
-    // C. Construir el modelo de la tabla
+    console.log("✅ Archivos recibidos:", resFiles.data);
+
+    // 3. Cargamos las asociaciones (Si este falla, el .map de abajo usará valores vacíos)
+    let asociaciones = [];
+    try {
+      const resAsoc = await axios.get(`${apiBase}/asociaciones?t=${Date.now()}`);
+      asociaciones = resAsoc.data;
+      console.log("✅ Asociaciones cargadas");
+    } catch (e) { console.warn("⚠️ No hay asociaciones previas o el endpoint falló."); }
+
+    // 4. Llenamos la tabla
     filasTraspaso.value = resFiles.data.map(archivo => {
-      const lineaAsoc = resAsoc.data.find(linea => linea.startsWith(archivo + '|'));
+      const lineaAsoc = asociaciones.find(linea => linea.startsWith(archivo + '|'));
       let origen = '', destino = '';
       
       if (lineaAsoc) {
@@ -50,8 +63,9 @@ const inicializarVista = async () => {
         cargandoFila: false  
       };
     });
+
   } catch (error) {
-    console.error("Error inicializando vista de traspaso:", error);
+    console.error("❌ ERROR CRÍTICO EN VUE:", error);
   } finally {
     cargando.value = false;
   }
@@ -83,19 +97,30 @@ const lanzarTraspasoIndividual = async (fila) => {
   fila.exito = null;
 
   try {
-    const res = await axios.post(`${apiBase}/ejecutar-traspaso`, {
-      nombre: fila.consulta,
-      origen: fila.origen,
-      destino: fila.destino,
-      ruta: servidorActual.value,
-      timeout: Number(timeoutSQL)
-    });
+    const payload = {
+      Nombre: fila.consulta,
+      Ruta: servidorActual.value,
+      Timeout: Number(timeoutSQL),
+      Origen: fila.origen,
+      Destino: fila.destino,
+      // Campos extra para el motor
+      DbOrigen: fila.origen,
+      DbPrincipalOrigen: fila.origen,
+      DbVipPrincipal: fila.destino,
+      DbVipDocumentos: fila.destino + "DOC",
+      TablaOrigen: "Residentes", 
+      ColumnaId: "Id",
+      ColumnaArchivo: "Ninguno"
+    };
+
+    const res = await axios.post(`${apiBase}/ejecutar-traspaso`, payload);
 
     fila.ejecutada = new Date().toLocaleTimeString();
-    fila.filasAfectadas = res.data.filasAfectadas;
+    fila.filasAfectadas = res.data.filasAfectadas || 0;
     fila.resultado = "Éxito";
     fila.exito = true;
   } catch (error) {
+    console.error("❌ Fallo en el motor:", error.response?.data);
     fila.resultado = "Error";
     fila.exito = false;
   } finally {
@@ -111,7 +136,7 @@ const ejecutarTodo = async () => {
   
   procesandoTodo.value = true;
   for (const fila of filasTraspaso.value) {
-    if (fila.origen && fila.destino) {
+    if (fila.origen && fila.destino && fila.exito !== true) {
       await lanzarTraspasoIndividual(fila);
     }
   }
@@ -155,6 +180,10 @@ onMounted(inicializarVista);
           </tr>
         </thead>
         <tbody>
+          <tr v-if="cargando">
+             <td colspan="7" class="text-center" style="padding: 50px;">Cargando archivos del servidor...</td>
+          </tr>
+
           <tr v-for="fila in filasTraspaso" :key="fila.consulta">
             <td class="col-filename">{{ fila.consulta }}</td>
             
@@ -200,28 +229,24 @@ onMounted(inicializarVista);
 </template>
 
 <style scoped>
+/* Tus estilos se mantienen exactamente iguales */
 .traspaso-page { padding: 40px; background-color: #0b3d4f; min-height: 100vh; }
 .view-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 30px; }
 .servidor-tag { color: #2ecc71; font-size: 0.8rem; margin: 5px 0 0; }
 .title { color: white; margin: 0; font-weight: 300; letter-spacing: 2px; }
-
 .header-actions { display: flex; gap: 15px; }
 .btn-pilla { border: none; padding: 12px 28px; border-radius: 8px; color: white; font-weight: bold; cursor: pointer; transition: 0.3s; font-size: 0.75rem; }
 .btn-orange { background: #f39c12; box-shadow: 0 4px 15px rgba(243, 156, 18, 0.2); }
 .btn-pilla:disabled { opacity: 0.3; cursor: not-allowed; }
-
 .table-card { background: #072a36; border-radius: 12px; border: 1px solid #1a4d5e; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
 .ams-table-traspaso { width: 100%; border-collapse: collapse; color: #e0e0e0; }
 .ams-table-traspaso th { background: #0e313c; color: #ffd700; padding: 15px; text-align: left; font-size: 0.7rem; border-bottom: 2px solid #1a4d5e; }
 .ams-table-traspaso td { padding: 12px 15px; border-bottom: 1px solid rgba(255,255,255,0.05); }
-
 .col-filename { color: #2ecc71; font-family: 'Consolas', monospace; font-weight: bold; }
 .table-select { background: #051419; color: white; border: 1px solid #1a4d5e; padding: 8px; border-radius: 5px; width: 100%; font-size: 0.75rem; outline: none; }
 .table-select:focus { border-color: #f39c12; }
-
 .btn-play { background: #1a4d5e; border: 1px solid #3498db; border-radius: 50%; width: 35px; height: 35px; cursor: pointer; color: white; transition: 0.2s; }
 .btn-play:hover:not(:disabled) { background: #3498db; }
-
 .text-success { color: #2ecc71; font-weight: bold; }
 .text-error { color: #e74c3c; font-weight: bold; }
 .empty-state { padding: 40px; text-align: center; color: #1a4d5e; font-style: italic; }
