@@ -55,12 +55,28 @@ const guardar = async () => {
   }
 };
 
-const eliminar = async () => {
-  if (!confirm(`¿Eliminar definitivamente ${archivoSeleccionado.value.nombre}?`)) return;
+const eliminarScript = async () => {
+  if (!archivoSeleccionado.value.nombre) return;
   
-  await axios.delete(`${apiBase}/${archivoSeleccionado.value.nombre}`);
-  archivoSeleccionado.value = { nombre: '', contenido: '', esNuevo: false };
-  await cargarLista();
+  if (!confirm(`¿Seguro que quieres borrar ${archivoSeleccionado.value.nombre}?`)) return;
+
+  try {
+    cargando.value = true;
+    // Enviamos el nombre al servidor
+    await axios.delete(`${apiBase}/${archivoSeleccionado.value.nombre}`);
+    
+    // 1. Limpiamos el formulario
+    archivoSeleccionado.value = { nombre: '', contenido: '', esNuevo: false };
+    
+    // 2. Refrescamos la lista de la izquierda
+    await cargarLista();
+    
+    mensaje.value = { texto: '✅ Eliminado correctamente', tipo: 'success' };
+  } catch (error) {
+    mensaje.value = { texto: '❌ Error al eliminar', tipo: 'error' };
+  } finally {
+    cargando.value = false;
+  }
 };
 
 onMounted(cargarLista);
@@ -100,7 +116,7 @@ onMounted(cargarLista);
             <button class="btn-save" @click="guardar" :disabled="cargando">
               {{ cargando ? 'Guardando...' : '💾 Guardar' }}
             </button>
-            <button v-if="!archivoSeleccionado.esNuevo" class="btn-delete" @click="eliminar">
+            <button v-if="!archivoSeleccionado.esNuevo" class="btn-delete" @click="eliminarScript">
               🗑️ Eliminar
             </button>
           </div>

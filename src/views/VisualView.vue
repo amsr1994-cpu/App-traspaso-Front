@@ -6,7 +6,7 @@
         <span class="header-icon">📂</span>
         <h3>Panel de Control de Archivos Migrados</h3>
       </div>
-      <p class="subtitle">Visualización en tiempo real de los últimos 10 elementos transferidos con éxito.</p>
+      <p class="subtitle">Visualización en tiempo real de los últimos elementos transferidos con éxito.</p>
     </header>
 
     <div v-if="loading" class="state-container loading">

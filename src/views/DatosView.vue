@@ -174,7 +174,10 @@ const ejecutarTraspaso = async () => {
         DbPrincipalOrigen: "DatosResidencia_001_01" 
       };
 
-      const res = await axios.post(`${apiBase}/ejecutar-traspaso-binario`, payload);
+      // ... dentro del bucle while (pendientesActuales.value > 0)
+      const res = await axios.post(`${apiBase}/ejecutar-traspaso-binario`, payload, {
+    timeout: 0 // <--- ESTO ES LO QUE HEMOS AÑADIDO
+    });
       const procesadosEnEsteLote = res.data;
 
       if (procesadosEnEsteLote === 0) break;
