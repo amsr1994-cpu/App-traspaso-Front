@@ -29,10 +29,10 @@
       <div v-for="archivo in archivos" :key="archivo.id" class="card-archivo">
         
         <div class="preview-area">
-          <img v-if="archivo.extension === '.jpg'" 
+          <img v-if="archivo.extension === '.jpg' || archivo.extension === '.png'" 
                :src="getDownloadUrl(archivo.id)" 
                class="miniatura-img"
-               alt="Vista previa del enser" />
+               alt="Vista previa" />
 
           <div v-else class="pdf-icon-wrapper">
             <svg class="pdf-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -67,7 +67,7 @@ import axios from 'axios';
 
 // --- CONFIGURACIÓN ---
 const API_URL = "http://localhost:5179/api/ConsultasSql";
-const DB_DOCS = "AyFaResidenciaJontoyaDOC"; // Tu base de documentos destino
+const DB_DOCS = "AyFaResidenciaJontoyaDOC";
 
 // --- ESTADO ---
 const archivos = ref([]);
@@ -80,7 +80,6 @@ const cargarArchivos = async () => {
   loading.value = true;
   error.value = false;
   try {
-    // Llamada al endpoint C# que creamos para listar
     const res = await axios.get(`${API_URL}/listar-migrados?dbDocs=${DB_DOCS}`);
     archivos.value = res.data;
   } catch (err) {
@@ -92,142 +91,116 @@ const cargarArchivos = async () => {
   }
 };
 
-// Generar URL dinámica para el endpoint 'descargar' del C#
 const getDownloadUrl = (id) => {
   return `${API_URL}/descargar/${DB_DOCS}/${id}`;
 };
 
-// Función para formatear nombres largos (quita el prefijo que generamos)
 const formatFileName = (name) => {
+  if (!name) return "Sin nombre";
   return name.replace('Doc_PDF_', '').replace('Foto_Enser_', '');
 };
 
-// Cargar al montar el componente
 onMounted(cargarArchivos);
 </script>
 
 <style scoped>
-/* --- ESTILOS DE PÁGINA (Acorde a AMSYSTEM) --- */
+/* --- ACTUALIZACIÓN MODO CLARO --- */
+
 .galeria-page {
   padding: 30px;
-  /* Color base de tu App.vue */
-  background-color: #0b3d4f; 
-  color: white;
+  background-color: var(--bg-body); /* Adaptable */
+  color: var(--text-main);          /* Adaptable */
   min-height: 100vh;
+  transition: background-color 0.3s, color 0.3s;
 }
 
-/* Cabecera Profesional */
+/* Cabecera */
 .page-header {
   margin-bottom: 40px;
-  border-bottom: 1px solid rgba(255,255,255,0.1);
+  border-bottom: 1px solid var(--border-ui);
   padding-bottom: 20px;
 }
-
-.title-group {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-}
-
-.header-icon { font-size: 1.8rem; }
 
 .page-header h3 {
   margin: 0;
   font-size: 1.6rem;
   font-weight: 600;
-  color: white;
+  color: var(--text-main);
 }
 
 .subtitle {
   margin: 10px 0 0;
-  color: #a0aec0; /* Texto muted de tu App.vue */
+  color: var(--text-muted);
   font-size: 0.9rem;
 }
 
-/* --- ESTADOS (Loading, Error, Empty) Pro --- */
+/* --- ESTADOS (Loading, Error, Empty) --- */
 .state-container {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   height: 300px;
-  background: rgba(0,0,0,0.2);
+  background: var(--hover-ui); /* Adaptado */
   border-radius: 12px;
-  border: 1px dashed rgba(255,255,255,0.1);
-  color: #a0aec0;
+  border: 1px dashed var(--border-ui);
+  color: var(--text-muted);
 }
 
-.state-container .icon { font-size: 3rem; margin-bottom: 20px; }
-
-/* Spinner moderno */
 .spinner {
   width: 40px;
   height: 40px;
-  border: 4px solid rgba(58, 166, 255, 0.1);
-  border-left-color: #3aa6ff; /* Tu color accent azul */
+  border: 4px solid var(--border-ui);
+  border-left-color: #3aa6ff; 
   border-radius: 50%;
   animation: spin 1s linear infinite;
-  margin-bottom: 20px;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.state-container.error p { color: #ff4d4d; font-weight: bold; }
-.state-container.error small { color: rgba(255,255,255,0.5); }
-
-/* --- REJILLA Y TARJETAS (The "Pro" Look) --- */
+/* --- REJILLA Y TARJETAS --- */
 .grid-archivos {
   display: grid;
-  /* Rejilla responsive inteligente */
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 25px;
 }
 
 .card-archivo {
-  /* Fondo oscuro como el Sidebar */
-  background-color: #0d2b33; 
+  background-color: var(--bg-card); /* Adaptado: #0d2b33 o #ffffff */
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(255,255,255,0.05);
-  box-shadow: 0 4px 6px rgba(0,0,0,0.3);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid var(--border-ui);
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1); /* Sombra más suave */
+  transition: all 0.3s ease;
 }
 
-/* Efecto Hover Refinado */
 .card-archivo:hover {
   transform: translateY(-5px);
-  box-shadow: 0 10px 15px rgba(0,0,0,0.5);
-  border-color: rgba(58, 166, 255, 0.3); /* Brillo cián sutil */
+  box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+  border-color: #3aa6ff; 
 }
 
 /* --- ÁREA DE PREVIEW --- */
 .preview-area {
-  height: 100px;
-  background: #000;
+  height: 120px;
+  background: #000; /* Las imágenes suelen verse mejor sobre negro */
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
-  border-bottom: 1px solid rgba(255,255,255,0.05);
 }
+
+/* Si prefieres que el fondo del preview cambie en modo claro, usa esto:
+body.light-mode .preview-area { background: #f0f2f5; } 
+*/
 
 .miniatura-img {
   max-width: 100%;
   max-height: 100%;
-  object-fit: contain; /* Mantiene proporción sin estirar */
+  object-fit: contain;
 }
 
-/* Icono PDF Estilizado */
 .pdf-icon-wrapper {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  color: #ff4d4d; /* Rojo PDF moderno */
-}
-
-.pdf-svg {
-  width: 50px;
-  height: 50px;
-  opacity: 0.8;
+  color: #ff4d4d;
 }
 
 .pdf-badge {
@@ -247,20 +220,11 @@ onMounted(cargarArchivos);
   padding: 15px;
 }
 
-.name-wrapper {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
-  gap: 10px;
-}
-
 .nombre-archivo {
   margin: 0;
   font-size: 0.9rem;
   font-weight: 500;
-  color: white;
-  /* Truco Pro: Truncado de texto largo con elipsis */
+  color: var(--text-main); /* Adaptable */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -268,22 +232,20 @@ onMounted(cargarArchivos);
 }
 
 .extension-tag {
-  background: rgba(255,255,255,0.1);
-  color: #a0aec0;
+  background: var(--hover-ui);
+  color: var(--text-muted);
   font-size: 0.7rem;
   padding: 2px 6px;
   border-radius: 4px;
-  font-family: monospace;
 }
 
-/* Botón de Acción AMS Accent */
+/* Botón de Acción */
 .btn-action {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  /* Tu color accent azul de AMS */
-  background-color: #3aa6ff; 
-  color: white;
+  background-color: #3aa6ff; /* Mantener azul accent */
+  color: white !important; /* Siempre blanco para contraste */
   text-decoration: none;
   padding: 10px 15px;
   border-radius: 8px;
@@ -293,14 +255,6 @@ onMounted(cargarArchivos);
 }
 
 .btn-action:hover {
-  background-color: #1e90ff; /* Azul más intenso al hover */
-}
-
-.btn-arrow {
-  transition: transform 0.2s;
-}
-
-.btn-action:hover .btn-arrow {
-  transform: translateX(3px); /* Pequeña animación de flecha */
+  background-color: #1e90ff;
 }
 </style>

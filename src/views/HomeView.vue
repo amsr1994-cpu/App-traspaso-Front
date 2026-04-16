@@ -13,9 +13,29 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #0b3d4f;
+  /* Ya usabas la variable, lo cual es perfecto */
+  background-color: var(--bg-body);
+  transition: background-color 0.3s ease;
 }
-.welcome-box { text-align: center; color: white; }
-.main-title { font-weight: 300; letter-spacing: 3px; margin-bottom: 10px; }
-.subtitle { color: #a0aec0; font-size: 1.1rem; }
+
+.welcome-box { 
+  text-align: center; 
+  /* Eliminamos 'color: white' y usamos la variable de texto principal */
+  color: var(--text-main); 
+  transition: color 0.3s ease;
+}
+
+.main-title { 
+  font-weight: 300; 
+  letter-spacing: 3px; 
+  margin-bottom: 10px; 
+  /* Aseguramos que el título destaque */
+  color: var(--text-main);
+}
+
+.subtitle { 
+  /* Usamos la variable de texto atenuado para el subtítulo */
+  color: var(--text-muted); 
+  font-size: 1.1rem; 
+}
 </style>

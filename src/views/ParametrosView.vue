@@ -187,47 +187,214 @@ const eliminarFilaBinaria = (index) => {
 </script>
 
 <style scoped>
+/* --- ACTUALIZACIÓN PARA MODO CLARO ---
+  He sustituido los colores fijos por variables var(--).
+  Recuerda que estas variables se definen en el componente padre (App.vue).
+*/
+
 /* CONTENEDORES PRINCIPALES */
-.sql-view-container { padding: 40px; background-color: #0b3d4f; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
-.main-title { color: white; font-weight: 300; letter-spacing: 3px; font-size: 1.2rem; margin-bottom: 2rem; text-transform: uppercase; }
-.pill-wrapper { width: 100%; max-width: 850px; display: flex; flex-direction: column; gap: 20px; }
+.sql-view-container { 
+  padding: 40px; 
+  background-color: var(--bg-body); /* Adaptable: #0b3d4f o #f0f2f5 */
+  min-height: 100vh; 
+  display: flex; 
+  flex-direction: column; 
+  align-items: center; 
+  transition: background-color 0.3s ease;
+}
+
+.main-title { 
+  color: var(--text-main); /* Adaptable: Blanco o Gris oscuro */
+  font-weight: 300; 
+  letter-spacing: 3px; 
+  font-size: 1.2rem; 
+  margin-bottom: 2rem; 
+  text-transform: uppercase; 
+}
+
+.pill-wrapper { 
+  width: 100%; 
+  max-width: 850px; 
+  display: flex; 
+  flex-direction: column; 
+  gap: 20px; 
+}
 
 /* ESTILO DE LAS TARJETAS (CAPSULE CARD) */
-.capsule-card { background: #051d25; border: 1px solid #1a4d5e; border-radius: 12px; width: 100%; padding: 1.5rem !important; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-.capsule-title { color: #ffd700; font-size: 0.8rem !important; letter-spacing: 1.5px; border-bottom: 1px solid rgba(255, 215, 0, 0.1); padding-bottom: 10px; margin-bottom: 15px; text-transform: uppercase; }
+.capsule-card { 
+  background: var(--bg-card); /* Adaptable: Azul oscuro o Blanco puro */
+  border: 1px solid var(--border-ui); 
+  border-radius: 12px; 
+  width: 100%; 
+  padding: 1.5rem !important; 
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2); /* Sombra suavizada para modo claro */
+  transition: background-color 0.3s, border-color 0.3s;
+}
+
+.capsule-title { 
+  color: #ffd700; /* El dorado lo mantenemos porque resalta bien en ambos */
+  font-size: 0.8rem !important; 
+  letter-spacing: 1.5px; 
+  border-bottom: 1px solid var(--border-ui); 
+  padding-bottom: 10px; 
+  margin-bottom: 15px; 
+  text-transform: uppercase; 
+}
 
 /* TEXTOS Y TIPOGRAFÍA */
-.helper-text { color: #636262; font-size: 0.65rem; margin-top: 6px; font-style: italic; opacity: 0.9; } /* Color corregido a blanco/gris */
-.empty-msg { text-align: center; padding: 20px; color: #ffffff; font-style: italic; font-size: 0.8rem; opacity: 0.8; } /* Color corregido a blanco */
+.helper-text { 
+  color: var(--text-muted); /* Adaptable */
+  font-size: 0.65rem; 
+  margin-top: 6px; 
+  font-style: italic; 
+  opacity: 0.9; 
+}
+
+.empty-msg { 
+  text-align: center; 
+  padding: 20px; 
+  color: var(--text-main); 
+  font-style: italic; 
+  font-size: 0.8rem; 
+  opacity: 0.8; 
+}
+
 .mb-20 { margin-bottom: 20px; }
 .italic { font-style: italic; }
 
 /* TABLA DE CONFIGURACIÓN */
-.config-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
-.config-table th { text-align: left; color: #ffd700; padding: 10px 8px; border-bottom: 1px solid #1a4d5e; font-size: 0.65rem; opacity: 0.8; }
-.config-table td { padding: 8px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.config-table { 
+  width: 100%; 
+  border-collapse: collapse; 
+  font-size: 0.75rem; 
+}
+
+.config-table th { 
+  text-align: left; 
+  color: #ffd700; 
+  padding: 10px 8px; 
+  border-bottom: 1px solid var(--border-ui); 
+  font-size: 0.65rem; 
+  opacity: 0.8; 
+}
+
+.config-table td { 
+  padding: 8px 4px; 
+  border-bottom: 1px solid var(--border-ui); 
+}
 
 /* INPUTS */
-.table-input { width: 100%; background: #051419; border: 1px solid #1a4d5e; color: #ffffff; padding: 8px 10px; border-radius: 4px; font-size: 0.75rem; outline: none; transition: 0.3s; }
-.table-input:focus { border-color: #ffd700; background: #072a36; }
-.highlight-input { color: #2ecc71; border-color: rgba(46, 204, 113, 0.3); } /* Verde para DB Principal */
+.table-input { 
+  width: 100%; 
+  background: var(--input-bg); /* Adaptable: Casi negro o Blanco grisáceo */
+  border: 1px solid var(--border-ui); 
+  color: var(--text-main); 
+  padding: 8px 10px; 
+  border-radius: 4px; 
+  font-size: 0.75rem; 
+  outline: none; 
+  transition: 0.3s; 
+}
+
+.table-input:focus { 
+  border-color: #ffd700; 
+  background: var(--hover-ui); 
+}
+
+.highlight-input { 
+  color: #2ecc71; 
+  border-color: rgba(46, 204, 113, 0.5); 
+}
 
 /* BOTONES Y ACCIONES */
-.header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
-.btn-add { background: transparent; border: 1px solid #2ecc71; color: #2ecc71; padding: 4px 12px; border-radius: 4px; font-size: 0.7rem; cursor: pointer; transition: 0.3s; font-weight: bold; }
-.btn-add:hover { background: #2ecc71; color: white; }
+.header-flex { 
+  display: flex; 
+  justify-content: space-between; 
+  align-items: center; 
+  margin-bottom: 15px; 
+}
 
-.btn-delete { background: transparent; border: none; cursor: pointer; font-size: 1rem; opacity: 0.6; transition: 0.2s; }
-.btn-delete:hover { opacity: 1; transform: scale(1.2); }
+.btn-add { 
+  background: transparent; 
+  border: 1px solid #2ecc71; 
+  color: #2ecc71; 
+  padding: 4px 12px; 
+  border-radius: 4px; 
+  font-size: 0.7rem; 
+  cursor: pointer; 
+  transition: 0.3s; 
+  font-weight: bold; 
+}
 
-.actions-wrapper { margin-top: 1rem; display: flex; justify-content: flex-end; }
-.btn-apply { background: #2ecc71; border: none; padding: 10px 20px; border-radius: 4px; color: #fff; font-weight: bold; cursor: pointer; font-size: 0.7rem; text-transform: uppercase; transition: 0.3s; }
-.btn-apply:hover { background: #fff; color: #0b3d4f; }
+.btn-add:hover { 
+  background: #2ecc71; 
+  color: white; 
+}
+
+.btn-delete { 
+  background: transparent; 
+  border: none; 
+  cursor: pointer; 
+  font-size: 1rem; 
+  opacity: 0.6; 
+  transition: 0.2s; 
+  color: var(--text-muted); /* Adaptable */
+}
+
+.btn-delete:hover { 
+  opacity: 1; 
+  transform: scale(1.2); 
+  color: #e74c3c; /* Rojo al borrar */
+}
+
+.actions-wrapper { 
+  margin-top: 1rem; 
+  display: flex; 
+  justify-content: flex-end; 
+}
+
+.btn-apply { 
+  background: #2ecc71; 
+  border: none; 
+  padding: 10px 20px; 
+  border-radius: 4px; 
+  color: #fff; 
+  font-weight: bold; 
+  cursor: pointer; 
+  font-size: 0.7rem; 
+  text-transform: uppercase; 
+  transition: 0.3s; 
+}
+
+.btn-apply:hover { 
+  background: var(--text-main); 
+  color: var(--bg-body); 
+}
 
 /* OTROS ELEMENTOS */
-.selector-container { margin-bottom: 1.2rem; display: flex; flex-direction: column; }
-.selector-label { font-size: 0.65rem; color: #9b9b9a; margin-bottom: 6px; font-weight: bold; }
-.sql-input { background: #072a36; border: 1px solid #1a4d5e; color: #2ecc71; padding: 10px !important; border-radius: 4px; font-size: 0.8rem; outline: none; }
+.selector-container { 
+  margin-bottom: 1.2rem; 
+  display: flex; 
+  flex-direction: column; 
+}
+
+.selector-label { 
+  font-size: 0.65rem; 
+  color: var(--text-muted); 
+  margin-bottom: 6px; 
+  font-weight: bold; 
+}
+
+.sql-input { 
+  background: var(--input-bg); 
+  border: 1px solid var(--border-ui); 
+  color: #2ecc71; 
+  padding: 10px !important; 
+  border-radius: 4px; 
+  font-size: 0.8rem; 
+  outline: none; 
+}
+
 .w-half { width: 100px; }
 .mt-30 { margin-top: 20px; }
 .text-center { text-align: center; }

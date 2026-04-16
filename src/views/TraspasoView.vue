@@ -229,25 +229,135 @@ onMounted(inicializarVista);
 </template>
 
 <style scoped>
-/* Tus estilos se mantienen exactamente iguales */
-.traspaso-page { padding: 40px; background-color: #0b3d4f; min-height: 100vh; }
-.view-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 30px; }
-.servidor-tag { color: #2ecc71; font-size: 0.8rem; margin: 5px 0 0; }
-.title { color: white; margin: 0; font-weight: 300; letter-spacing: 2px; }
+/* --- ACTUALIZACIÓN PARA MODO CLARO ---
+   Sustituimos colores HEX por las variables globales de App.vue
+*/
+
+.traspaso-page { 
+  padding: 40px; 
+  background-color: var(--bg-body); /* Adaptable: #0b3d4f / #f0f2f5 */
+  min-height: 100vh; 
+  transition: background-color 0.3s ease;
+}
+
+.view-header { 
+  display: flex; 
+  justify-content: space-between; 
+  align-items: flex-end; 
+  margin-bottom: 30px; 
+}
+
+.servidor-tag { 
+  color: #2ecc71; /* El verde esmeralda se lee bien en ambos */
+  font-size: 0.8rem; 
+  margin: 5px 0 0; 
+}
+
+.title { 
+  color: var(--text-main); /* Adaptable: Blanco / Gris oscuro */
+  margin: 0; 
+  font-weight: 300; 
+  letter-spacing: 2px; 
+}
+
 .header-actions { display: flex; gap: 15px; }
-.btn-pilla { border: none; padding: 12px 28px; border-radius: 8px; color: white; font-weight: bold; cursor: pointer; transition: 0.3s; font-size: 0.75rem; }
-.btn-orange { background: #f39c12; box-shadow: 0 4px 15px rgba(243, 156, 18, 0.2); }
+
+.btn-pilla { 
+  border: none; 
+  padding: 12px 28px; 
+  border-radius: 8px; 
+  color: white; 
+  font-weight: bold; 
+  cursor: pointer; 
+  transition: 0.3s; 
+  font-size: 0.75rem; 
+}
+
+/* El naranja lo mantenemos como color de acción principal */
+.btn-orange { 
+  background: #f39c12; 
+  box-shadow: 0 4px 15px rgba(243, 156, 18, 0.2); 
+}
+
 .btn-pilla:disabled { opacity: 0.3; cursor: not-allowed; }
-.table-card { background: #072a36; border-radius: 12px; border: 1px solid #1a4d5e; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
-.ams-table-traspaso { width: 100%; border-collapse: collapse; color: #e0e0e0; }
-.ams-table-traspaso th { background: #0e313c; color: #ffd700; padding: 15px; text-align: left; font-size: 0.7rem; border-bottom: 2px solid #1a4d5e; }
-.ams-table-traspaso td { padding: 12px 15px; border-bottom: 1px solid rgba(255,255,255,0.05); }
-.col-filename { color: #2ecc71; font-family: 'Consolas', monospace; font-weight: bold; }
-.table-select { background: #051419; color: white; border: 1px solid #1a4d5e; padding: 8px; border-radius: 5px; width: 100%; font-size: 0.75rem; outline: none; }
+
+/* Tarjeta contenedora de la tabla */
+.table-card { 
+  background: var(--bg-card); /* Adaptable: Azul petróleo / Blanco puro */
+  border-radius: 12px; 
+  border: 1px solid var(--border-ui); 
+  overflow: hidden; 
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2); /* Sombra suavizada */
+  transition: background-color 0.3s;
+}
+
+.ams-table-traspaso { 
+  width: 100%; 
+  border-collapse: collapse; 
+  color: var(--text-main); 
+}
+
+/* Cabecera de la tabla */
+.ams-table-traspaso th { 
+  background: var(--hover-ui); /* Usamos el color de hover para resaltar el header */
+  color: #ffd700; /* El dorado corporativo queda genial en ambos modos */
+  padding: 15px; 
+  text-align: left; 
+  font-size: 0.7rem; 
+  border-bottom: 2px solid var(--border-ui); 
+}
+
+.ams-table-traspaso td { 
+  padding: 12px 15px; 
+  border-bottom: 1px solid var(--border-ui); 
+}
+
+.col-filename { 
+  color: #2ecc71; 
+  font-family: 'Consolas', monospace; 
+  font-weight: bold; 
+}
+
+/* Los selectores dentro de la tabla */
+.table-select { 
+  background: var(--input-bg); /* Adaptable: Casi negro / Blanco grisáceo */
+  color: var(--text-main); 
+  border: 1px solid var(--border-ui); 
+  padding: 8px; 
+  border-radius: 5px; 
+  width: 100%; 
+  font-size: 0.75rem; 
+  outline: none; 
+  transition: background 0.3s, border-color 0.3s;
+}
+
 .table-select:focus { border-color: #f39c12; }
-.btn-play { background: #1a4d5e; border: 1px solid #3498db; border-radius: 50%; width: 35px; height: 35px; cursor: pointer; color: white; transition: 0.2s; }
-.btn-play:hover:not(:disabled) { background: #3498db; }
+
+/* El botón circular de play */
+.btn-play { 
+  background: var(--input-bg); 
+  border: 1px solid #3498db; 
+  border-radius: 50%; 
+  width: 35px; 
+  height: 35px; 
+  cursor: pointer; 
+  color: var(--text-main); 
+  transition: 0.2s; 
+}
+
+.btn-play:hover:not(:disabled) { 
+  background: #3498db; 
+  color: white;
+}
+
+/* Estados */
 .text-success { color: #2ecc71; font-weight: bold; }
 .text-error { color: #e74c3c; font-weight: bold; }
-.empty-state { padding: 40px; text-align: center; color: #1a4d5e; font-style: italic; }
+
+.empty-state { 
+  padding: 40px; 
+  text-align: center; 
+  color: var(--text-muted); 
+  font-style: italic; 
+}
 </style>

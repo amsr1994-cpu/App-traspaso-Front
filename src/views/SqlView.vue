@@ -82,9 +82,10 @@ const eliminarScript = async () => {
 onMounted(cargarLista);
 </script>
 
+
 <template>
   <div class="sql-manager">
-    <aside class="sidebar">
+    <aside class="local-sidebar">
       <div class="sidebar-header">
         <h2>SCRIPTS SQL</h2>
         <button class="btn-new" @click="prepararNuevo">+ Nuevo</button>
@@ -143,42 +144,193 @@ onMounted(cargarLista);
 </template>
 
 <style scoped>
-/* Estilos generales reducidos ligeramente */
-.sql-manager { display: flex; height: 100vh; background: #0b3d4f; color: white; overflow: hidden; font-size: 0.9rem; }
+/* --- ACTUALIZACIÓN MODO CLARO --- */
 
-/* Estilos de la Sidebar */
-.sidebar { width: 260px; /* Reducido ancho ligeramente */ background: #072a36; border-right: 1px solid #1a4d5e; display: flex; flex-direction: column; }
-.sidebar-header { padding: 15px; /* Reducido padding */ display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1a4d5e; }
-.sidebar-header h2 { font-size: 0.85rem; /* Letra más pequeña en título */ color: #ffd700; margin: 0; letter-spacing: 0.5px; }
-.btn-new { background: #2ecc71; border: none; padding: 4px 10px; /* Reducido padding */ border-radius: 4px; color: white; cursor: pointer; font-weight: bold; font-size: 0.75rem; /* Letra más pequeña */ }
+.sql-manager { 
+  display: flex; 
+  height: 100vh; 
+  background: var(--bg-content); /* Adaptable */
+  color: var(--text-main); 
+  overflow: hidden; 
+  font-size: 0.9rem; 
+}
 
-.file-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex-grow: 1; }
-.file-list li { padding: 8px 15px; /* Reducido padding */ cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05); transition: 0.2s; font-size: 0.8rem; /* Letra más pequeña en lista */ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.file-list li:hover { background: rgba(255,255,255,0.05); }
-.file-list li.active { background: #1a4d5e; color: #ffd700; border-left: 3px solid #ffd700; /* Borde un poco más fino */ padding-left: 12px; }
+/* Sidebar Local */
+.local-sidebar { 
+  width: 260px; 
+  background: var(--bg-sidebar); /* Adaptable */
+  border-right: 1px solid var(--border-ui); 
+  display: flex; 
+  flex-direction: column; 
+  transition: background-color 0.3s;
+}
 
-/* Estilos del Editor */
-.editor-area { flex-grow: 1; display: flex; flex-direction: column; background: #0b3d4f; }
-.editor-container { display: flex; flex-direction: column; height: 100%; padding: 15px; /* Reducido padding */ }
-.editor-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; /* Reducido margen */ }
-.filename-input { background: #051419; border: 1px solid #1a4d5e; color: #2ecc71; padding: 6px 10px; /* Reducido padding */ border-radius: 4px; width: 280px; font-family: monospace; font-size: 0.8rem; /* Letra más pequeña */ }
-.input-group label { display: block; font-size: 0.65rem; /* Letra más pequeña en label */ color: #888; margin-bottom: 2px; }
+.sidebar-header { 
+  padding: 15px; 
+  display: flex; 
+  justify-content: space-between; 
+  align-items: center; 
+  border-bottom: 1px solid var(--border-ui); 
+}
+
+.sidebar-header h2 { 
+  font-size: 0.85rem; 
+  color: #ffd700; /* Mantenemos el dorado corporativo */
+  margin: 0; 
+  letter-spacing: 0.5px; 
+}
+
+.btn-new { 
+  background: #2ecc71; 
+  border: none; 
+  padding: 4px 10px; 
+  border-radius: 4px; 
+  color: white; 
+  cursor: pointer; 
+  font-weight: bold; 
+  font-size: 0.75rem; 
+}
+
+.file-list { 
+  list-style: none; 
+  padding: 0; 
+  margin: 0; 
+  overflow-y: auto; 
+  flex-grow: 1; 
+}
+
+.file-list li { 
+  padding: 8px 15px; 
+  cursor: pointer; 
+  border-bottom: 1px solid var(--border-ui); 
+  transition: 0.2s; 
+  font-size: 0.8rem; 
+  color: var(--text-muted);
+  white-space: nowrap; 
+  overflow: hidden; 
+  text-overflow: ellipsis; 
+}
+
+.file-list li:hover { 
+  background: var(--hover-ui); 
+}
+
+.file-list li.active { 
+  background: var(--hover-ui); 
+  color: #ffd700; 
+  border-left: 3px solid #ffd700; 
+  padding-left: 12px; 
+}
+
+/* Área del Editor */
+.editor-area { 
+  flex-grow: 1; 
+  display: flex; 
+  flex-direction: column; 
+  background: var(--bg-content); 
+}
+
+.editor-container { 
+  display: flex; 
+  flex-direction: column; 
+  height: 100%; 
+  padding: 15px; 
+}
+
+.editor-header { 
+  display: flex; 
+  justify-content: space-between; 
+  align-items: center; 
+  margin-bottom: 10px; 
+}
+
+.filename-input { 
+  background: var(--input-bg); /* Adaptable: #051419 o #ffffff */
+  border: 1px solid var(--border-ui); 
+  color: #2ecc71; /* Color verde de código */
+  padding: 6px 10px; 
+  border-radius: 4px; 
+  width: 280px; 
+  font-family: monospace; 
+  font-size: 0.8rem; 
+}
+
+.input-group label { 
+  display: block; 
+  font-size: 0.65rem; 
+  color: var(--text-muted); 
+  margin-bottom: 2px; 
+}
 
 .actions { display: flex; gap: 8px; }
-.btn-save { background: #007bff; border: none; padding: 6px 15px; /* Reducido padding */ border-radius: 4px; color: white; cursor: pointer; font-size: 0.8rem; /* Letra más pequeña */ font-weight: bold; }
-.btn-save:disabled { opacity: 0.6; cursor: not-allowed; }
-.btn-delete { background: transparent; border: 1px solid #e74c3c; color: #e74c3c; padding: 5px 12px; /* Reducido padding */ border-radius: 4px; cursor: pointer; font-size: 0.8rem; /* Letra más pequeña */ }
-.btn-delete:hover { background: rgba(231, 76, 60, 0.1); }
 
-.sql-editor { flex-grow: 1; background: #051419; color: #e0e0e0; border: 1px solid #1a4d5e; border-radius: 8px; padding: 15px; /* Reducido padding */ font-family: 'Consolas', 'Monaco', 'Courier New', monospace; font-size: 0.85rem; /* Letra del editor más pequeña */ resize: none; outline: none; line-height: 1.4; /* Ajustado interlineado */ }
-.sql-editor:focus { border-color: #007bff; box-shadow: 0 0 8px rgba(0,123,255,0.15); }
+.btn-save { 
+  background: #007bff; 
+  border: none; 
+  padding: 6px 15px; 
+  border-radius: 4px; 
+  color: white; 
+  cursor: pointer; 
+  font-size: 0.8rem; 
+  font-weight: bold; 
+}
+
+.btn-delete { 
+  background: transparent; 
+  border: 1px solid #e74c3c; 
+  color: #e74c3c; 
+  padding: 5px 12px; 
+  border-radius: 4px; 
+  cursor: pointer; 
+  font-size: 0.8rem; 
+}
+
+/* El Editor SQL */
+.sql-editor { 
+  flex-grow: 1; 
+  background: var(--input-bg); /* Adaptable */
+  color: var(--text-main);     /* Adaptable */
+  border: 1px solid var(--border-ui); 
+  border-radius: 8px; 
+  padding: 15px; 
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace; 
+  font-size: 0.85rem; 
+  resize: none; 
+  outline: none; 
+  line-height: 1.4; 
+  transition: background-color 0.3s, color 0.3s;
+}
+
+.sql-editor:focus { 
+  border-color: #007bff; 
+}
 
 /* Mensajes de Estado */
-.status-msg { padding: 6px 10px; /* Reducido padding */ border-radius: 4px; margin-bottom: 10px; font-size: 0.75rem; /* Letra más pequeña */ }
-.success { background: rgba(46, 204, 113, 0.2); color: #2ecc71; border: 1px solid rgba(46, 204, 113, 0.3); }
-.error { background: rgba(231, 76, 60, 0.2); color: #e74c3c; border: 1px solid rgba(231, 76, 60, 0.3); }
-.info { background: rgba(0, 123, 255, 0.2); color: #007bff; border: 1px solid rgba(0, 123, 255, 0.3); }
+.status-msg { 
+  padding: 6px 10px; 
+  border-radius: 4px; 
+  margin-bottom: 10px; 
+  font-size: 0.75rem; 
+}
 
-.no-selection { flex-grow: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #1a4d5e; background: #093342; font-size: 0.85rem; }
-.empty-icon { font-size: 4rem; /* Icono más pequeño */ margin-bottom: 15px; opacity: 0.2; }
+.success { background: rgba(46, 204, 113, 0.2); color: #2ecc71; border: 1px solid rgba(46, 204, 113, 0.3); }
+
+/* Estado vacío */
+.no-selection { 
+  flex-grow: 1; 
+  display: flex; 
+  flex-direction: column; 
+  justify-content: center; 
+  align-items: center; 
+  color: var(--text-muted); 
+  background: var(--bg-body); 
+  font-size: 0.85rem; 
+}
+
+.empty-icon { 
+  font-size: 4rem; 
+  margin-bottom: 15px; 
+  opacity: 0.2; 
+  color: var(--text-main);
+}
 </style>
