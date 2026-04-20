@@ -232,7 +232,7 @@ const eliminarFilaBinaria = (index) => {
 }
 
 .capsule-title { 
-  color: #ffd700; /* El dorado lo mantenemos porque resalta bien en ambos */
+  color: #8b8b8b; /* El dorado lo mantenemos porque resalta bien en ambos */
   font-size: 0.8rem !important; 
   letter-spacing: 1.5px; 
   border-bottom: 1px solid var(--border-ui); 
@@ -271,7 +271,7 @@ const eliminarFilaBinaria = (index) => {
 
 .config-table th { 
   text-align: left; 
-  color: #ffd700; 
+  color: #0a0a0a; 
   padding: 10px 8px; 
   border-bottom: 1px solid var(--border-ui); 
   font-size: 0.65rem; 

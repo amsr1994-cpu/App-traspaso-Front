@@ -175,7 +175,7 @@ onMounted(cargarLista);
 
 .sidebar-header h2 { 
   font-size: 0.85rem; 
-  color: #ffd700; /* Mantenemos el dorado corporativo */
+  color: #919190; /* Mantenemos el dorado corporativo */
   margin: 0; 
   letter-spacing: 0.5px; 
 }

@@ -275,7 +275,7 @@ onMounted(inicializarVista);
 
 /* El naranja lo mantenemos como color de acción principal */
 .btn-orange { 
-  background: #f39c12; 
+  background: #2ecc71; 
   box-shadow: 0 4px 15px rgba(243, 156, 18, 0.2); 
 }
 
@@ -300,7 +300,7 @@ onMounted(inicializarVista);
 /* Cabecera de la tabla */
 .ams-table-traspaso th { 
   background: var(--hover-ui); /* Usamos el color de hover para resaltar el header */
-  color: #ffd700; /* El dorado corporativo queda genial en ambos modos */
+  color: #807f7f; /* El dorado corporativo queda genial en ambos modos */
   padding: 15px; 
   text-align: left; 
   font-size: 0.7rem; 

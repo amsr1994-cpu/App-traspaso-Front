@@ -407,13 +407,49 @@ onMounted(async () => {
 .highlight { color: #2ecc71; font-weight: bold; }
 
 .btn-traspasar { 
-  background: #3498db; 
+  background: #2ecc71; 
   border: none; 
   color: white; 
   padding: 12px 35px; 
   border-radius: 8px; 
   cursor: pointer; 
   font-weight: bold; 
+}
+/* Aseguramos que la columna derecha empuje el contenido al final */
+.header-right {
+  display: flex;
+  justify-content: flex-end; /* Esto lo mueve a la derecha del todo */
+  align-items: center;
+}
+
+/* Opcional: Dale un poco de espacio a los botones para que no se peguen al borde */
+.pagination-btns {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.05); /* Un fondo sutil para que parezca un control */
+  padding: 5px 10px;
+  border-radius: 6px;
+}
+
+/* Estilo para los botones de flecha para que se vean más limpios */
+.pagination-btns button {
+  background: #1a4d5e;
+  border: 1px solid #3498db;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.pagination-btns button:hover:not(:disabled) {
+  background: #3498db;
+}
+
+.pagination-btns button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
 .grid-container { 
@@ -430,7 +466,7 @@ onMounted(async () => {
   position: sticky; 
   top: 0; 
   background: var(--bg-sidebar); /* Fondo de cabeceras de tabla */
-  color: #ffd700; 
+  color: #888887; 
   padding: 10px; 
   z-index: 10; 
   border-bottom: 1px solid var(--border-ui); 
@@ -469,7 +505,7 @@ onMounted(async () => {
   transform: scale(4); 
   z-index: 999; 
   box-shadow: 0 0 25px rgba(0,0,0,0.5); /* Sombra ajustada para que no sea tan negra en claro */
-  border: 1px solid #ffd700; 
+  border: 1px solid #e7e703; 
 }
 
 .data-table td {
@@ -480,7 +516,7 @@ onMounted(async () => {
   font-size: 0.6rem; 
   padding: 2px 5px; 
   border-radius: 3px; 
-  background: #f39c12; 
+  background: #afafae; 
   color: black; 
   font-weight: bold; 
   text-transform: uppercase; 

@@ -84,6 +84,13 @@ onMounted(() => {
             <span v-show="!isCollapsed" class="nav-text">VISTA PARÁMETROS</span>
           </router-link>
         </li>
+        <li>
+        <router-link to="/estadisticas">
+            <span class="nav-icon">📈</span>
+            <span v-show="!isCollapsed" class="nav-text">ESTADÍSTICAS</span>
+          </router-link>
+        </li>
+
       </ul>
 
       <div class="sidebar-footer">
