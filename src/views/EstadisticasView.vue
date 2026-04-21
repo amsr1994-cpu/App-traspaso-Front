@@ -206,7 +206,15 @@ const cargarContenidoTabla = async (nuevaPagina = 1) => {
   cargando.value = true;
   try {
     const res = await axios.get(`${apiBase}/table-logs-paginated`, {
-      params: { dbName: dbSeleccionada.value, tableName: tablaParaConsultar.value, ruta: servidorActual.value, pagina: paginaLog.value, registrosPorPagina: registrosPorPagina }
+      params: { 
+        dbName: dbSeleccionada.value, 
+        tableName: tablaParaConsultar.value, 
+        ruta: servidorActual.value, 
+        pagina: paginaLog.value, 
+        registrosPorPagina: registrosPorPagina,
+        sortColumn: sortColumn.value, // <-- ENVIAR COLUMNA
+        isDesc: isDescending.value    // <-- ENVIAR DIRECCIÓN
+      }
     });
     datosLog.value = res.data.filas;
     totalPaginasLog.value = res.data.totalPaginas;
@@ -255,8 +263,8 @@ const renderCharts = async () => {
           datasets: [{
             label: 'Accesos por Día',
             data: data.porFecha.map(d => d.total || d.Total),
-            borderColor: '#f3a412',
-            backgroundColor: 'rgba(243, 164, 18, 0.1)',
+            borderColor: '#2ecc71',
+            backgroundColor: 'rgba(46, 204, 113, 0.1)',
             fill: true, tension: 0.3, borderWidth: 3, pointRadius: mesSeleccionado.value === 0 ? 1 : 3
           }]
         },
@@ -319,6 +327,22 @@ const renderCharts = async () => {
       }));
     }
   } catch (err) { console.error(err); }
+};
+
+const sortColumn = ref('Id'); // Columna por la que ordenamos
+const isDescending = ref(true); // Dirección del orden
+
+const cambiarOrden = (columna) => {
+  if (sortColumn.value === columna) {
+    // Si clicamos en la misma, invertimos el orden
+    isDescending.value = !isDescending.value;
+  } else {
+    // Si es una nueva, empezamos de forma descendente
+    sortColumn.value = columna;
+    isDescending.value = true;
+  }
+  // Volvemos a la página 1 con el nuevo orden
+  cargarContenidoTabla(1);
 };
 
 
@@ -403,7 +427,9 @@ onMounted(() => {
         <div v-if="datosLog.length > 0" class="log-table-container">
           <div class="table-scroll log-inner-scroll">
             <table class="access-table log-table">
-              <thead><tr><th v-for="(val, key) in datosLog[0]" :key="key">{{ key }}</th></tr></thead>
+              <thead><tr><th v-for="(val, key) in datosLog[0]" :key="key" @click="cambiarOrden(key)" 
+                class="sortable-header">{{ key }}<span v-if="sortColumn === key">{{ isDescending ? '▼' : '▲' }}
+                 </span></th></tr></thead>
               <tbody>
                 <tr v-for="(fila, i) in datosLog" :key="i">
                   <td v-for="(valor, col) in fila" :key="col">{{ (col.toLowerCase().includes('fecha') || col.toLowerCase().includes('hora') || col.toLowerCase().includes('timestamp')) ? formatearFechaEspana(valor) : valor }}</td>
@@ -499,7 +525,7 @@ onMounted(() => {
 .table-scroll { flex-grow: 1; overflow-y: auto; margin-top: 10px; border: 1px solid var(--border-ui); border-radius: 8px; }
 
 .access-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-.access-table th { text-align: left; padding: 12px; border-bottom: 2px solid var(--border-ui); background: var(--bg-sidebar); position: sticky; top: 0; z-index: 10; color: #f3a412; }
+.access-table th { text-align: left; padding: 12px; border-bottom: 2px solid var(--border-ui); background: var(--bg-sidebar); position: sticky; top: 0; z-index: 10; color: #48b348; }
 .access-table td { padding: 12px; border-bottom: 1px solid var(--border-ui); color: var(--text-main); }
 
 /* VISTA DE LOGS */
@@ -543,6 +569,23 @@ onMounted(() => {
 
 .cabecera-ordenable:hover {
   background-color: rgba(255, 255, 255, 0.1); /* Un ligero brillo al pasar el ratón */
+}
+
+.sortable-header {
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.2s;
+}
+
+.sortable-header:hover {
+  background: rgba(243, 164, 18, 0.1) !important;
+  color: #f3a412;
+}
+
+.sortable-header span {
+  font-size: 0.7rem;
+  margin-left: 5px;
+  color: #f3a412;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 </style>
