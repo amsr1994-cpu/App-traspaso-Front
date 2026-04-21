@@ -1,164 +1,212 @@
 <script setup>
-import { ref, onMounted, nextTick } from 'vue';
+// 1. IMPORTACIONES: Añadimos 'computed'
+import { ref, onMounted, nextTick, computed } from 'vue'; 
 import axios from 'axios';
 import { Chart, registerables } from 'chart.js';
 
 Chart.register(...registerables);
 
-// --- 1. CONFIGURACIÓN Y ESTADOS ---
+// --- CONFIGURACIÓN ---
 const apiBase = 'http://localhost:5179/api/ConsultasSql';
 const servidorActual = ref(localStorage.getItem('config_ruta_sql') || 'localhost');
-
 const listaBBDD = ref([]);
 const dbSeleccionada = ref('');
 const cargando = ref(false);
 
-// --- ESTADO VISTA ESTÁNDAR ---
-const stats = ref({ residentes: 0, personal: 0, usuarios: 0, documentos: 0, imagenes: 0 });
+const stats = ref({ residentes: 0, personal: 0, usuarios: 0, documentos: 0, imagenes: 0, informes: 0 });
 const listaTablas = ref([]);
 const tablaParaConsultar = ref('');
 const conteoEspecifico = ref(null);
 
-// --- ESTADO VISTA ACCESO GENERAL (GRÁFICOS) ---
+// --- ESTADOS GRÁFICOS ---
 const statsAcceso = ref(null);
 const chartLineRef = ref(null);
 const chartBarRef = ref(null);
-const anioSeleccionado = ref(new Date().getFullYear()); 
-const mesSeleccionado = ref(0); // 0 significa "Todo el año"
-const listaMeses = [
-  { id: 0, nombre: 'Todo el año' },
-  { id: 1, nombre: 'Enero' }, { id: 2, nombre: 'Febrero' }, { id: 3, nombre: 'Marzo' },
-  { id: 4, nombre: 'Abril' }, { id: 5, nombre: 'Mayo' }, { id: 6, nombre: 'Junio' },
-  { id: 7, nombre: 'Julio' }, { id: 8, nombre: 'Agosto' }, { id: 9, nombre: 'Septiembre' },
-  { id: 10, nombre: 'Octubre' }, { id: 11, nombre: 'Noviembre' }, { id: 12, nombre: 'Diciembre' }
-];
+const anioSeleccionado = ref(2026); 
+const mesSeleccionado = ref(0); 
 const listaAnios = [2022, 2023, 2024, 2025, 2026];
-let chartInstances = []; // Única declaración permitida para evitar error de Vite
 
-// --- 2. LÓGICA DE CARGA DE DATOS ---
+// --- NUEVO: Lógica para bloquear meses futuros ---
+const anioActual = 2026; // Según tu tarea
+const mesActual = 4;    // Abril
 
+const mesesFiltrados = computed(() => {
+  const todosLosMeses = [
+    { id: 0, nombre: 'Todo el año' }, 
+    { id: 1, nombre: 'Enero' }, { id: 2, nombre: 'Febrero' }, { id: 3, nombre: 'Marzo' },
+    { id: 4, nombre: 'Abril' }, { id: 5, nombre: 'Mayo' }, { id: 6, nombre: 'Junio' },
+    { id: 7, nombre: 'Julio' }, { id: 8, nombre: 'Agosto' }, { id: 9, nombre: 'Septiembre' },
+    { id: 10, nombre: 'Octubre' }, { id: 11, nombre: 'Noviembre' }, { id: 12, nombre: 'Diciembre' }
+  ];
+
+  // Si el año es 2026, filtramos para que no pasen del mes actual (4)
+  if (anioSeleccionado.value === anioActual) {
+    return todosLosMeses.filter(m => m.id <= mesActual);
+  }
+  return todosLosMeses; // Para otros años, mostrar todos
+});
+
+// --- ESTADOS LOGS ---
+const datosLog = ref([]);
+const paginaLog = ref(1);
+const totalPaginasLog = ref(1);
+const registrosPorPagina = 20;
+
+let chartInstances = [];
+
+/** * CARGA DE DATOS 
+ */
 const cargarBases = async () => {
   try {
     const res = await axios.get(`${apiBase}/databases?ruta=${servidorActual.value}`);
     listaBBDD.value = res.data;
-  } catch (e) {
-    console.error("Error al cargar bases de datos:", e);
-  }
+  } catch (e) { console.error(e); }
 };
 
-const cargarTablas = async () => {
-  if (!dbSeleccionada.value) {
-    listaTablas.value = [];
-    return;
-  }
-  
-  cargando.value = true;
-  conteoEspecifico.value = null;
+// Añade esta variable de estado arriba con las demás
+const tablaRegistros = ref([]); 
 
-  // Limpiamos gráficos previos para liberar memoria
-  chartInstances.forEach(chart => chart.destroy());
+const cargarTablas = async () => {
+  if (!dbSeleccionada.value) return;
+  cargando.value = true;
+  
+  // Limpieza inicial de estados
+  tablaParaConsultar.value = '';
+  datosLog.value = [];
+  statsAcceso.value = null;
+  tablaRegistros.value = []; // Limpiamos la nueva lista
+  chartInstances.forEach(c => c.destroy());
   chartInstances = [];
 
   try {
     if (dbSeleccionada.value === 'AyFaResidenciaAccesoGeneral') {
+      mesSeleccionado.value = mesActual;
       await cargarDatosAcceso(); 
-    } else {
-      // Lógica Estándar (KPIs)
+    } else if (dbSeleccionada.value === 'AyFaResidenciaLOG') {
       const resTablas = await axios.get(`${apiBase}/tables?dbName=${dbSeleccionada.value}&ruta=${servidorActual.value}`);
       listaTablas.value = resTablas.data;
+    } else {
+      // --- LÓGICA DE FUSIÓN (Jontoya + DOC) ---
+      const esDoc = dbSeleccionada.value.endsWith('DOC');
+      const baseName = esDoc ? dbSeleccionada.value.replace('DOC', '') : dbSeleccionada.value;
+      const docName = baseName + 'DOC';
 
-      const resStats = await axios.get(`${apiBase}/dashboard-stats?dbName=${dbSeleccionada.value}&ruta=${servidorActual.value}`);
-      const d = resStats.data;
+      // 1. Consultar estadísticas de la base principal
+      const resMain = await axios.get(`${apiBase}/dashboard-stats?dbName=${baseName}&ruta=${servidorActual.value}`);
+      const dataMain = resMain.data;
+
+      // 2. Consultar base DOC si existe
+      let dataDoc = { documentos: 0, imagenes: 0, informes: 0 };
+      if (listaBBDD.value.includes(docName)) {
+        const resDoc = await axios.get(`${apiBase}/dashboard-stats?dbName=${docName}&ruta=${servidorActual.value}`);
+        dataDoc = resDoc.data;
+      }
+
+      // 3. Actualizar KPIs fusionados
       stats.value = {
-        residentes: d.residentes ?? 0,
-        personal: d.personal ?? 0,
-        usuarios: d.usuarios ?? 0,
-        documentos: d.documentos ?? 0,
-        imagenes: d.imagenes ?? 0
+        residentes: dataMain.residentes ?? 0,
+        personal: dataMain.personal ?? 0,
+        usuarios: dataMain.usuarios ?? 0,
+        documentos: (dataMain.documentos ?? 0) + (dataDoc.documentos ?? 0),
+        imagenes: (dataMain.imagenes ?? 0) + (dataDoc.imagenes ?? 0),
+        informes: (dataMain.informes ?? 0) + (dataDoc.informes ?? 0)
       };
+
+      // --- NUEVA TAREA: CARGA AUTOMÁTICA DE TODAS LAS TABLAS ---
+      // Llamamos a un endpoint que nos devuelva [{ nombre: 'Tabla1', filas: 100 }, ...]
+      const resListado = await axios.get(`${apiBase}/all-table-counts?dbName=${dbSeleccionada.value}&ruta=${servidorActual.value}`);
+      tablaRegistros.value = resListado.data;
     }
-  } catch (e) {
-    console.error("Error al cargar datos:", e);
-  } finally {
-    cargando.value = false;
+  } catch (e) { 
+    console.error("Error al cargar y agrupar datos:", e); 
+  } finally { 
+    cargando.value = false; 
   }
 };
 
 const cargarDatosAcceso = async () => {
-  if (dbSeleccionada.value !== 'AyFaResidenciaAccesoGeneral') return;
   cargando.value = true;
   try {
-    // Ahora enviamos &mes=...
     const res = await axios.get(`${apiBase}/access-general-stats?ruta=${servidorActual.value}&anio=${anioSeleccionado.value}&mes=${mesSeleccionado.value}`);
     statsAcceso.value = res.data;
     await nextTick();
     renderCharts();
-  } catch (e) {
-    console.error("Error en acceso general:", e);
-  } finally {
-    cargando.value = false;
-  }
+  } catch (e) { console.error(e); }
+  finally { cargando.value = false; }
 };
 
-// --- 3. LÓGICA DE GRÁFICOS (CHART.JS) ---
+const cargarContenidoTabla = async (nuevaPagina = 1) => {
+  if (!tablaParaConsultar.value) return;
+  paginaLog.value = nuevaPagina;
+  cargando.value = true;
+  try {
+    const res = await axios.get(`${apiBase}/table-logs-paginated`, {
+      params: { dbName: dbSeleccionada.value, tableName: tablaParaConsultar.value, ruta: servidorActual.value, pagina: paginaLog.value, registrosPorPagina: registrosPorPagina }
+    });
+    datosLog.value = res.data.filas;
+    totalPaginasLog.value = res.data.totalPaginas;
+  } catch (e) { console.error(e); }
+  finally { cargando.value = false; }
+};
 
+/** RENDERIZADO DE GRÁFICOS (CORRECCIÓN MODO CLARO Y SATURACIÓN) */
 const renderCharts = async () => {
   const data = statsAcceso.value;
-  
-  // 1. DEPUREMOS: Abre la consola (F12) y mira si esto tiene datos
-  console.log("Datos para el gráfico:", data?.porFecha);
+  if (!data || !data.porFecha) return;
 
-  if (!data || !data.porFecha || data.porFecha.length === 0) {
-    console.warn("No hay datos históricos para este año.");
-    return;
-  }
-
-  // 2. ESPERAR AL DOM: Un tick no siempre es suficiente con v-if
   await nextTick();
-  await new Promise(resolve => setTimeout(resolve, 150)); // Pequeño respiro para el navegador
+  await new Promise(resolve => setTimeout(resolve, 250));
 
-  // Limpiar instancias previas
-  if (chartInstances.length > 0) {
-    chartInstances.forEach(c => c.destroy());
-    chartInstances = [];
-  }
+  // --- DETECCIÓN INTELIGENTE DE COLOR DE TEXTO ---
+ const bodyStyle = getComputedStyle(document.documentElement);
+  const bgColor = bodyStyle.getPropertyValue('--bg-content').trim();
+  
+  // Si no encuentra los números 19 o 05, vamos a comprobar si el fondo es oscuro por defecto
+  // o si existe alguna clase 'dark' en el HTML
+  const isDarkMode = bgColor.includes('19') || 
+                     bgColor.includes('05') || 
+                     document.documentElement.classList.contains('dark') ||
+                     bgColor.includes('26'); // Añadimos el tono azulado que se ve en tu imagen
+
+  // ASIGNACIÓN DE COLORES
+  // Blanco (#FFFFFF) para modo oscuro, Negro (#111111) para modo claro
+  const textColor = isDarkMode ? '#FFFFFF' : '#111111'; 
+  const gridColor = isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
+
+  chartInstances.forEach(c => c.destroy());
+  chartInstances = [];
 
   try {
-    // GRÁFICO DE LÍNEAS
     if (chartLineRef.value) {
-      const ctxLine = chartLineRef.value.getContext('2d');
-      chartInstances.push(new Chart(ctxLine, {
+      chartInstances.push(new Chart(chartLineRef.value.getContext('2d'), {
         type: 'line',
         data: {
           labels: data.porFecha.map(d => {
             const f = new Date(d.fecha || d.Fecha);
-            return f.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
+            return mesSeleccionado.value === 0 
+              ? f.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
+              : f.toLocaleDateString('es-ES', { day: 'numeric' });
           }),
           datasets: [{
             label: 'Accesos por Día',
             data: data.porFecha.map(d => d.total || d.Total),
             borderColor: '#f3a412',
             backgroundColor: 'rgba(243, 164, 18, 0.1)',
-            fill: true,
-            tension: 0.4,
-            borderWidth: 3,
-            pointRadius: 3
+            fill: true, tension: 0.3, borderWidth: 3, pointRadius: mesSeleccionado.value === 0 ? 1 : 3
           }]
         },
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { 
-            legend: { labels: { color: '#999999' } } 
-          },
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: textColor } } },
           scales: {
-            y: { 
-              beginAtZero: true,
-              ticks: { color: '#999999' }, 
-              grid: { color: 'rgba(255,255,255,0.05)' } 
-            },
+            y: { beginAtZero: true, ticks: { color: textColor }, grid: { color: gridColor } },
             x: { 
-              ticks: { color: '#999999', autoSkip: true, maxTicksLimit: 12 }, 
+              ticks: { 
+                color: textColor, 
+                maxRotation: 45, 
+                autoSkip: true, // EVITA QUE SE AMONTONEN EN "TODO EL AÑO"
+                maxTicksLimit: mesSeleccionado.value === 0 ? 12 : 31 
+              }, 
               grid: { display: false } 
             }
           }
@@ -166,47 +214,29 @@ const renderCharts = async () => {
       }));
     }
 
-    // GRÁFICO DE BARRAS
     if (chartBarRef.value) {
-      const ctxBar = chartBarRef.value.getContext('2d');
-      chartInstances.push(new Chart(ctxBar, {
+      chartInstances.push(new Chart(chartBarRef.value.getContext('2d'), {
         type: 'bar',
         data: {
-          labels: data.porUsuario.map(u => {
-            const n = u.usuario || u.Usuario || '';
-            return n.includes('@') ? n.split('@')[0] : n;
-          }),
-          datasets: [{
-            label: 'Accesos por Usuario',
-            data: data.porUsuario.map(u => u.total || u.Total),
-            backgroundColor: '#3498db',
-            borderRadius: 5
-          }]
+          labels: data.porUsuario.map(u => (u.usuario || u.Usuario || '').split('@')[0]),
+          datasets: [{ label: 'Accesos', data: data.porUsuario.map(u => u.total || u.Total), backgroundColor: '#3498db', borderRadius: 4 }]
         },
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false,
           plugins: { legend: { display: false } },
           scales: {
-            y: { ticks: { color: '#999999' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-            x: { ticks: { color: '#999999', font: { size: 10 } } }
+            y: { ticks: { color: textColor }, grid: { color: gridColor } },
+            x: { ticks: { color: textColor, font: { size: 10 } } }
           }
         }
       }));
     }
-  } catch (err) {
-    console.error("Error crítico al dibujar:", err);
-  }
+  } catch (err) { console.error(err); }
 };
 
 const consultarConteoTabla = async () => {
-  if (!tablaParaConsultar.value) return;
-  try {
-    const res = await axios.get(`${apiBase}/count-table-records?dbName=${dbSeleccionada.value}&tableName=${tablaParaConsultar.value}&ruta=${servidorActual.value}`);
-    conteoEspecifico.value = res.data;
-  } catch (e) {
-    console.error("Error al consultar tabla:", e);
-  }
+  const res = await axios.get(`${apiBase}/count-table-records?dbName=${dbSeleccionada.value}&tableName=${tablaParaConsultar.value}&ruta=${servidorActual.value}`);
+  conteoEspecifico.value = res.data;
 };
 
 onMounted(cargarBases);
@@ -217,9 +247,9 @@ onMounted(cargarBases);
     <header class="stats-header">
       <div class="title-section">
         <span class="main-icon">📈</span>
-        <h1>PANEL DE CONTROL DE DATOS</h1>
+        <h3>ESTADÍSTICAS</h3>
       </div>
-      <select v-model="dbSeleccionada" @change="cargarTablas" class="db-select">
+      <select v-model="dbSeleccionada" @change="cargarTablas" class="theme-select db-main-select">
         <option value="">-- Selecciona Base de Datos --</option>
         <option v-for="db in listaBBDD" :key="db" :value="db">{{ db }}</option>
       </select>
@@ -227,26 +257,25 @@ onMounted(cargarBases);
 
     <div v-if="cargando" class="loading-state">
       <div class="spinner"></div>
-      <p>Calculando indicadores...</p>
-    </div>
-
-    <div v-if="!dbSeleccionada && !cargando" class="welcome-card">
-      <h2>Auditoría de Sistemas</h2>
-      <p>Selecciona una base de datos para auditar los volúmenes de información.</p>
+      <p>Calculando información...</p>
     </div>
 
     <div v-if="dbSeleccionada === 'AyFaResidenciaAccesoGeneral' && !cargando" class="dashboard-acceso">
       <div class="chart-container full-width">
         <div class="chart-header-actions">
-          <h3>📈 Histórico de Accesos al Centro</h3>
-           <div style="display: flex; gap: 10px;"> <select v-model="mesSeleccionado" @change="cargarDatosAcceso" class="year-select">
-      <option v-for="m in listaMeses" :key="m.id" :value="m.id">{{ m.nombre }}</option> </select>
-          <select v-model="anioSeleccionado" @change="cargarDatosAcceso" class="year-select">
-            <option v-for="a in listaAnios" :key="a" :value="a">{{ a }}</option>
-          </select>
+          <h3>📊 Histórico de Accesos al Centro</h3>
+          <div class="filter-group">
+            <select v-model="mesSeleccionado" @change="cargarDatosAcceso" class="theme-select">
+              <option v-for="m in mesesFiltrados" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+            <select v-model="anioSeleccionado" @change="cargarDatosAcceso" class="theme-select">
+              <option v-for="a in listaAnios" :key="a" :value="a">{{ a }}</option>
+            </select>
           </div>
         </div>
-        <canvas ref="chartLineRef"></canvas>
+        <div class="canvas-wrapper">
+          <canvas ref="chartLineRef"></canvas>
+        </div>
       </div>
 
       <div class="chart-container">
@@ -254,13 +283,11 @@ onMounted(cargarBases);
         <canvas ref="chartBarRef"></canvas>
       </div>
 
-      <div class="audit-section">
+      <div class="audit-section scroll-fix">
         <h3>📅 Desglose por Tiempo</h3>
         <div class="table-scroll">
           <table class="access-table">
-            <thead>
-              <tr><th>Año</th><th>Mes</th><th>Total</th></tr>
-            </thead>
+            <thead><tr><th>Año</th><th>Mes</th><th>Total</th></tr></thead>
             <tbody>
               <tr v-for="(item, idx) in statsAcceso?.porMes" :key="idx">
                 <td>{{ item.anio }}</td><td>{{ item.mes }}</td><td class="count-cell">{{ item.total }}</td>
@@ -271,139 +298,140 @@ onMounted(cargarBases);
       </div>
     </div>
 
-    <div v-else-if="dbSeleccionada && !cargando">
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-icon-bg">👥</div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ stats.residentes }}</span>
-            <span class="kpi-label">Residentes</span>
-          </div>
+    <div v-else-if="dbSeleccionada === 'AyFaResidenciaLOG' && !cargando" class="log-viewer-wrapper">
+      <div class="audit-section log-main-box">
+        <div class="audit-header">
+          <h3>🛠️ Explorador de Logs</h3>
+          <select v-model="tablaParaConsultar" @change="cargarContenidoTabla(1)" class="theme-select log-db-select">
+            <option value="">-- Selecciona tabla de logs --</option>
+            <option v-for="t in listaTablas" :key="t" :value="t">{{ t }}</option>
+          </select>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-icon-bg">👔</div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ stats.personal }}</span>
-            <span class="kpi-label">Personal</span>
+        
+        <div v-if="datosLog.length > 0" class="log-table-container">
+          <div class="table-scroll log-inner-scroll">
+            <table class="access-table log-table">
+              <thead><tr><th v-for="(val, key) in datosLog[0]" :key="key">{{ key }}</th></tr></thead>
+              <tbody>
+                <tr v-for="(fila, i) in datosLog" :key="i">
+                  <td v-for="(valor, col) in fila" :key="col">{{ valor }}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-icon-bg">🔐</div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ stats.usuarios }}</span>
-            <span class="kpi-label">Usuarios</span>
-          </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-icon-bg">📄</div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ stats.documentos }}</span>
-            <span class="kpi-label">Documentos</span>
-          </div>
-        </div>
-        <div class="kpi-card highlight-kpi">
-          <div class="kpi-icon-bg">🖼️</div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ stats.imagenes }}</span>
-            <span class="kpi-label">Imágenes</span>
+          <div class="pagination-bar">
+            <button @click="cargarContenidoTabla(paginaLog - 1)" :disabled="paginaLog === 1" class="btn-nav">Anterior</button>
+            <span class="page-info">Pág. {{ paginaLog }} / {{ totalPaginasLog }}</span>
+            <button @click="cargarContenidoTabla(paginaLog + 1)" :disabled="paginaLog === totalPaginasLog" class="btn-nav">Siguiente</button>
           </div>
         </div>
       </div>
+    </div>
 
-      <section class="audit-section">
-        <div class="audit-header">
-          <h3>🔍 Auditoría Específica por Tabla</h3>
-        </div>
-        <div class="audit-controls">
-          <select v-model="tablaParaConsultar" class="m-select">
-            <option value="">-- Selecciona Tabla --</option>
-            <option v-for="t in listaTablas" :key="t" :value="t">{{ t }}</option>
-          </select>
-          <button @click="consultarConteoTabla" class="btn-primary">CONSULTAR REGISTROS</button>
-        </div>
-        <div v-if="conteoEspecifico !== null" class="audit-result">
-          Registros en <strong>{{ tablaParaConsultar }}</strong>: <span>{{ conteoEspecifico }}</span>
-        </div>
-      </section>
+    <div v-else-if="dbSeleccionada && !cargando">
+  <div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-icon-bg">👥</div><div class="kpi-info"><span class="kpi-value">{{ stats.residentes }}</span><span class="kpi-label"> Residentes</span></div></div>
+    <div class="kpi-card"><div class="kpi-icon-bg">👔</div><div class="kpi-info"><span class="kpi-value">{{ stats.personal }}</span><span class="kpi-label"> Personal</span></div></div>
+    <div class="kpi-card"><div class="kpi-icon-bg">🔐</div><div class="kpi-info"><span class="kpi-value">{{ stats.usuarios }}</span><span class="kpi-label"> Usuarios</span></div></div>
+    <div class="kpi-card"><div class="kpi-info"><div class="kpi-icon-bg">📄</div><span class="kpi-value">{{ stats.documentos }}</span><span class="kpi-label"> Documentos</span></div></div>
+    <div class="kpi-card"><div class="kpi-icon-bg">🖼️</div><div class="kpi-info"><span class="kpi-value">{{ stats.imagenes }}</span><span class="kpi-label"> Imágenes</span></div></div>
+    
+    <div class="kpi-card highlight-blue">
+      <div class="kpi-icon-bg">📊</div>
+      <div class="kpi-info">
+        <span class="kpi-value">{{ stats.informes }}</span>
+        <span class="kpi-label"> Informes</span>
+      </div>
+    </div>
+  </div> <section class="audit-section summary-box">
+    <div class="audit-header">
+      <h3>🔍 Resumen de Tablas y Registros</h3>
+      <span class="table-badge">{{ tablaRegistros.length }} tablas</span>
+    </div>
+  
+  <div class="table-scroll">
+    <table class="access-table">
+      <thead>
+        <tr>
+          <th>Nombre de la Tabla</th>
+          <th class="text-right">Total Registros</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="tabla in tablaRegistros" :key="tabla.nombre">
+          <td class="table-name-cell">{{ tabla.nombre }}</td>
+          <td class="text-right count-cell">{{ tabla.filas.toLocaleString() }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
     </div>
   </div>
 </template>
 
 <style scoped>
-.stats-container { padding: 25px; background: var(--bg-content); min-height: 100vh; }
-.stats-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; border-bottom: 1px solid var(--border-ui); margin-bottom: 30px; }
-.title-section { display: flex; align-items: center; gap: 15px; }
-.title-section h1 { font-size: 1.2rem; color: var(--text-main); margin: 0; }
-.db-select { background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border-ui); padding: 8px 15px; border-radius: 8px; outline: none; }
+.stats-container { padding: 25px; background: var(--bg-content); min-height: 100vh; color: var(--text-main); transition: background 0.3s; }
+.stats-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-ui); margin-bottom: 30px; padding-bottom: 15px; }
 
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; margin-bottom: 40px; }
-.kpi-card { background: var(--bg-sidebar); border: 1px solid var(--border-ui); border-radius: 10px; padding: 20px; display: flex; align-items: center; gap: 15px; transition: transform 0.2s; }
-.kpi-card:hover { transform: translateY(-5px); border-color: #999999; }
-.kpi-icon-bg { font-size: 2rem; background: rgba(255,255,255,0.05); padding: 10px; border-radius: 8px; }
-.kpi-value { font-size: 1.8rem; font-weight: bold; color: #999999; line-height: 1; }
-.kpi-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; margin-top: 5px; }
-.highlight-kpi { border: 1px solid #f3a412; }
+.theme-select { background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border-ui); padding: 8px 12px; border-radius: 8px; outline: none; }
+.db-main-select { border-color: #f3a412; min-width: 250px; }
 
-.dashboard-acceso { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; margin-top: 20px; width: 100%; }
+/* KPIs */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; margin-bottom: 30px; }
+.kpi-card { background: var(--bg-sidebar); border: 1px solid var(--border-ui); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 15px; }
+.kpi-icon-bg { font-size: 2rem; background: rgba(128,128,128,0.1); padding: 10px; border-radius: 8px; }
+.highlight { border: 2px solid #f3a412; }
+
+/* GRÁFICOS */
+.dashboard-acceso { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
 .full-width { grid-column: span 2; }
+.chart-container { background: var(--bg-sidebar); border: 1px solid var(--border-ui); padding: 20px; border-radius: 12px; height: 420px; display: flex; flex-direction: column; }
+.chart-header-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+.canvas-wrapper { flex-grow: 1; min-height: 0; position: relative; }
 
-.chart-container { 
-  background: var(--bg-sidebar); 
-  border: 1px solid var(--border-ui); 
-  padding: 20px; 
-  border-radius: 12px; 
-  height: 400px; 
-  position: relative; 
-  display: flex;
-  flex-direction: column;
-}
+/* TABLAS Y SCROLL */
+.audit-section { background: var(--bg-sidebar); border: 1px solid var(--border-ui); padding: 20px; border-radius: 12px; height: 420px; display: flex; flex-direction: column; overflow: hidden; }
+.scroll-fix { height: 420px; }
+.table-scroll { flex-grow: 1; overflow-y: auto; margin-top: 10px; border: 1px solid var(--border-ui); border-radius: 8px; }
 
-.chart-header-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
-}
-
-.chart-container h3 { font-size: 0.9rem; color: #999999; margin: 0; text-transform: uppercase; letter-spacing: 1px; }
-
-.chart-container canvas {
-  flex-grow: 1;
-  width: 100% !important;
-  height: 100% !important;
-  display: block;
-}
-
-.audit-section {
-  background: var(--bg-sidebar); 
-  border: 1px solid var(--border-ui); 
-  padding: 20px; 
-  border-radius: 12px;
-  height: 400px;
-  display: flex;
-  flex-direction: column;
-}
-
-.table-scroll { flex-grow: 1; overflow-y: auto; margin-top: 10px; }
 .access-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-.access-table th { text-align: left; color: #999999; padding: 12px; border-bottom: 2px solid var(--border-ui); background: var(--bg-sidebar); position: sticky; top: 0; }
-.access-table td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); }
-.count-cell { color: #2ecc71; font-weight: bold; }
+.access-table th { text-align: left; padding: 12px; border-bottom: 2px solid var(--border-ui); background: var(--bg-sidebar); position: sticky; top: 0; z-index: 10; color: #f3a412; }
+.access-table td { padding: 12px; border-bottom: 1px solid var(--border-ui); color: var(--text-main); }
 
-.year-select {
-  background: #34495e;
-  color: #ffffff;
-  border: 1px solid #f3a412;
-  border-radius: 4px;
-  padding: 4px 8px;
-  outline: none;
-  cursor: pointer;
+/* VISTA DE LOGS */
+.log-viewer-wrapper { width: 100%; display: flex; justify-content: center; }
+.log-main-box { width: 100%; max-width: 1500px; height: 750px; }
+.log-db-select { width: 100%; margin-top: 10px; }
+.log-table-container { flex-grow: 1; display: flex; flex-direction: column; overflow: hidden; margin-top: 15px; }
+.log-inner-scroll { border: 1px solid var(--border-ui); }
+.log-table { font-family: monospace; font-size: 0.75rem; }
+
+/* PAGINACIÓN */
+.pagination-bar { display: flex; justify-content: center; align-items: center; gap: 15px; padding: 15px; background: var(--bg-sidebar); }
+.btn-nav { background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border-ui); padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+.btn-nav:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.btn-primary { background: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+.spinner { width: 50px; height: 50px; border: 5px solid rgba(128,128,128,0.2); border-top-color: #f3a412; border-radius: 50%; animation: spin 1s linear infinite; margin: 20px auto; }
+
+/* Badge de conteo */
+.table-badge {
+  background: rgba(243, 164, 18, 0.1);
+  color: #f3a412;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.75rem;
   font-weight: bold;
+  border: 1px solid rgba(243, 164, 18, 0.3);
 }
 
-.btn-primary { background: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
-.m-select { background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border-ui); padding: 10px; border-radius: 5px; flex: 1; outline: none; }
+/* Ajustes de la tabla de resumen automático */
+.summary-box { height: 450px; margin-top: 20px; }
+.text-right { text-align: right !important; }
+.table-name-cell { font-family: 'Courier New', Courier, monospace; font-weight: 500; color: var(--text-main); }
+.summary-table th { background: var(--bg-sidebar); color: #f3a412 !important; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 1px; }
+.summary-table tbody tr:nth-child(even) { background: rgba(128, 128, 128, 0.03); }
 
-.spinner { width: 40px; height: 40px; border: 4px solid rgba(255,255,255,0.1); border-top: 4px solid #2ecc71; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 15px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 </style>
