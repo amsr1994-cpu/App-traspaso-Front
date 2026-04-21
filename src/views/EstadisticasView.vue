@@ -24,6 +24,16 @@ const chartLineRef = ref(null);
 const chartBarRef = ref(null);
 const anioSeleccionado = ref(2026); 
 const mesSeleccionado = ref(0); 
+// 1. Crea la lista de nombres
+const nombresMeses = [
+  'Todo el año', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+];
+
+// 2. Crea esta función para usarla en la tabla
+const getNombreMes = (id) => {
+  return nombresMeses[id] || id;
+};
 const listaAnios = [2022, 2023, 2024, 2025, 2026];
 
 // --- NUEVO: Lógica para bloquear meses futuros ---
@@ -45,7 +55,24 @@ const mesesFiltrados = computed(() => {
   }
   return todosLosMeses; // Para otros años, mostrar todos
 });
+// Función para poner las fechas en formato español (DD/MM/YYYY HH:mm:ss)
+const formatearFechaEspana = (fechaString) => {
+  if (!fechaString) return '';
+  
+  const fecha = new Date(fechaString);
+  
+  // Si no es una fecha válida, devolvemos el valor original
+  if (isNaN(fecha.getTime())) return fechaString;
 
+  return fecha.toLocaleString('es-ES', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+};
 // --- ESTADOS LOGS ---
 const datosLog = ref([]);
 const paginaLog = ref(1);
@@ -65,6 +92,44 @@ const cargarBases = async () => {
 
 // Añade esta variable de estado arriba con las demás
 const tablaRegistros = ref([]); 
+
+const orden = ref({
+  campo: null, // Guardará 'nombre' o 'totalRegistros'
+  estado: 0    // 0: original, 1: asc, 2: desc
+});
+// --- NUEVO: Lista procesada por el filtro de ordenación ---
+const tablaRegistrosOrdenada = computed(() => {
+  let lista = [...tablaRegistros.value];
+  const { campo, estado } = orden.value;
+
+  if (estado === 0 || !campo) return lista;
+
+  return lista.sort((a, b) => {
+    const valA = a[campo];
+    const valB = b[campo];
+
+    // Si es número (filas/registros)
+    if (typeof valA === 'number') {
+      return estado === 1 ? valA - valB : valB - valA;
+    }
+    
+    // Si es texto (nombre de tabla)
+    return estado === 1 
+      ? valA.localeCompare(valB) 
+      : valB.localeCompare(valA);
+  });
+});
+// --- NUEVO: Función para gestionar el ciclo de 3 clics ---
+const gestionarOrden = (columna) => {
+  if (orden.value.campo !== columna) {
+    orden.value.campo = columna;
+    orden.value.estado = 1; // Primer clic: Ascendente
+  } else {
+    // Ciclo: 0 -> 1 -> 2 -> 0
+    orden.value.estado = (orden.value.estado + 1) % 3;
+    if (orden.value.estado === 0) orden.value.campo = null;
+  }
+};
 
 const cargarTablas = async () => {
   if (!dbSeleccionada.value) return;
@@ -155,25 +220,25 @@ const renderCharts = async () => {
   if (!data || !data.porFecha) return;
 
   await nextTick();
-  await new Promise(resolve => setTimeout(resolve, 250));
+  // Damos un margen para que el navegador aplique los colores
+  await new Promise(resolve => setTimeout(resolve, 200));
 
-  // --- DETECCIÓN INTELIGENTE DE COLOR DE TEXTO ---
- const bodyStyle = getComputedStyle(document.documentElement);
-  const bgColor = bodyStyle.getPropertyValue('--bg-content').trim();
-  
-  // Si no encuentra los números 19 o 05, vamos a comprobar si el fondo es oscuro por defecto
-  // o si existe alguna clase 'dark' en el HTML
-  const isDarkMode = bgColor.includes('19') || 
-                     bgColor.includes('05') || 
-                     document.documentElement.classList.contains('dark') ||
-                     bgColor.includes('26'); // Añadimos el tono azulado que se ve en tu imagen
+  // --- DETECCIÓN BASADA EN TU CLASE DEL SIDEBAR ---
+  // Si el body tiene 'light-mode', NO es modo oscuro.
+  const isDarkMode = !document.body.classList.contains('light-mode');
 
-  // ASIGNACIÓN DE COLORES
-  // Blanco (#FFFFFF) para modo oscuro, Negro (#111111) para modo claro
   const textColor = isDarkMode ? '#FFFFFF' : '#111111'; 
   const gridColor = isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
 
-  chartInstances.forEach(c => c.destroy());
+  // Consola para estar 100% seguros
+  console.log("¿Es modo oscuro?:", isDarkMode, "| Color texto:", textColor);
+
+  // --- CONFIGURACIÓN GLOBAL ---
+  Chart.defaults.color = textColor;
+  Chart.defaults.scale.ticks.color = textColor;
+
+  // Limpieza total
+  chartInstances.forEach(c => { if(c) c.destroy(); });
   chartInstances = [];
 
   try {
@@ -197,17 +262,23 @@ const renderCharts = async () => {
         },
         options: {
           responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: textColor } } },
+          plugins: { 
+            legend: { labels: { color: textColor } } 
+          },
           scales: {
-            y: { beginAtZero: true, ticks: { color: textColor }, grid: { color: gridColor } },
+            y: { 
+              beginAtZero: true, 
+              grid: { color: gridColor },
+              ticks: { color: textColor, display: true } // Forzado
+            },
             x: { 
+              grid: { display: false },
               ticks: { 
-                color: textColor, 
+                color: textColor, // Forzado
                 maxRotation: 45, 
-                autoSkip: true, // EVITA QUE SE AMONTONEN EN "TODO EL AÑO"
+                autoSkip: true,
                 maxTicksLimit: mesSeleccionado.value === 0 ? 12 : 31 
-              }, 
-              grid: { display: false } 
+              }
             }
           }
         }
@@ -219,14 +290,30 @@ const renderCharts = async () => {
         type: 'bar',
         data: {
           labels: data.porUsuario.map(u => (u.usuario || u.Usuario || '').split('@')[0]),
-          datasets: [{ label: 'Accesos', data: data.porUsuario.map(u => u.total || u.Total), backgroundColor: '#3498db', borderRadius: 4 }]
+          datasets: [{ 
+            label: 'Accesos', 
+            data: data.porUsuario.map(u => u.total || u.Total), 
+            backgroundColor: '#3498db', 
+            borderRadius: 4 
+          }]
         },
         options: {
           responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
+          plugins: { 
+            legend: { display: false } 
+          },
           scales: {
-            y: { ticks: { color: textColor }, grid: { color: gridColor } },
-            x: { ticks: { color: textColor, font: { size: 10 } } }
+            y: { 
+              grid: { color: gridColor },
+              ticks: { color: textColor } // Forzado
+            },
+            x: { 
+              ticks: { 
+                color: textColor, // Forzado
+                font: { size: 10 },
+                maxRotation: 45
+              } 
+            }
           }
         }
       }));
@@ -234,20 +321,25 @@ const renderCharts = async () => {
   } catch (err) { console.error(err); }
 };
 
-const consultarConteoTabla = async () => {
-  const res = await axios.get(`${apiBase}/count-table-records?dbName=${dbSeleccionada.value}&tableName=${tablaParaConsultar.value}&ruta=${servidorActual.value}`);
-  conteoEspecifico.value = res.data;
-};
 
-onMounted(cargarBases);
+// Borra los dos onMounted que tienes y deja solo este:
+onMounted(() => {
+  cargarBases();
+
+  // Escuchamos el grito del Sidebar
+  window.addEventListener('theme-changed', () => {
+    setTimeout(() => {
+      renderCharts();
+    }, 200);
+  });
+});
 </script>
 
 <template>
   <div class="stats-container">
     <header class="stats-header">
       <div class="title-section">
-        <span class="main-icon">📈</span>
-        <h3>ESTADÍSTICAS</h3>
+        <h3>📈ESTADÍSTICAS</h3><span class="main-icon"></span> 
       </div>
       <select v-model="dbSeleccionada" @change="cargarTablas" class="theme-select db-main-select">
         <option value="">-- Selecciona Base de Datos --</option>
@@ -290,7 +382,7 @@ onMounted(cargarBases);
             <thead><tr><th>Año</th><th>Mes</th><th>Total</th></tr></thead>
             <tbody>
               <tr v-for="(item, idx) in statsAcceso?.porMes" :key="idx">
-                <td>{{ item.anio }}</td><td>{{ item.mes }}</td><td class="count-cell">{{ item.total }}</td>
+                <td>{{ item.anio }}</td><td style="color: #3498db; font-weight: bold;">{{ getNombreMes(item.mes) }}</td><td class="count-cell">{{ item.total }}</td>
               </tr>
             </tbody>
           </table>
@@ -314,7 +406,7 @@ onMounted(cargarBases);
               <thead><tr><th v-for="(val, key) in datosLog[0]" :key="key">{{ key }}</th></tr></thead>
               <tbody>
                 <tr v-for="(fila, i) in datosLog" :key="i">
-                  <td v-for="(valor, col) in fila" :key="col">{{ valor }}</td>
+                  <td v-for="(valor, col) in fila" :key="col">{{ (col.toLowerCase().includes('fecha') || col.toLowerCase().includes('hora') || col.toLowerCase().includes('timestamp')) ? formatearFechaEspana(valor) : valor }}</td>
                 </tr>
               </tbody>
             </table>
@@ -333,7 +425,7 @@ onMounted(cargarBases);
     <div class="kpi-card"><div class="kpi-icon-bg">👥</div><div class="kpi-info"><span class="kpi-value">{{ stats.residentes }}</span><span class="kpi-label"> Residentes</span></div></div>
     <div class="kpi-card"><div class="kpi-icon-bg">👔</div><div class="kpi-info"><span class="kpi-value">{{ stats.personal }}</span><span class="kpi-label"> Personal</span></div></div>
     <div class="kpi-card"><div class="kpi-icon-bg">🔐</div><div class="kpi-info"><span class="kpi-value">{{ stats.usuarios }}</span><span class="kpi-label"> Usuarios</span></div></div>
-    <div class="kpi-card"><div class="kpi-info"><div class="kpi-icon-bg">📄</div><span class="kpi-value">{{ stats.documentos }}</span><span class="kpi-label"> Documentos</span></div></div>
+    <div class="kpi-card"><div class="kpi-icon-bg">📄</div><div class="kpi-info"><span class="kpi-value">{{ stats.documentos }}</span><span class="kpi-label"> Documentos</span></div></div>
     <div class="kpi-card"><div class="kpi-icon-bg">🖼️</div><div class="kpi-info"><span class="kpi-value">{{ stats.imagenes }}</span><span class="kpi-label"> Imágenes</span></div></div>
     
     <div class="kpi-card highlight-blue">
@@ -352,18 +444,29 @@ onMounted(cargarBases);
   <div class="table-scroll">
     <table class="access-table">
       <thead>
-        <tr>
-          <th>Nombre de la Tabla</th>
-          <th class="text-right">Total Registros</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="tabla in tablaRegistros" :key="tabla.nombre">
-          <td class="table-name-cell">{{ tabla.nombre }}</td>
-          <td class="text-right count-cell">{{ tabla.filas.toLocaleString() }}</td>
-        </tr>
-      </tbody>
-    </table>
+  <tr class="bg-gray-800 text-orange-400">
+    <th @click="gestionarOrden('nombre')" class="p-3 text-left cursor-pointer select-none hover:bg-gray-700">
+      Nombre de la Tabla 
+      <span v-if="orden.campo === 'nombre'">
+        {{ orden.estado === 1 ? '🔼' : (orden.estado === 2 ? '🔽' : '') }}
+      </span>
+    </th>
+
+    <th @click="gestionarOrden('filas')" class="p-3 text-left cursor-pointer select-none hover:bg-gray-700">
+      Total Registros
+      <span v-if="orden.campo === 'filas'">
+        {{ orden.estado === 1 ? '🔼' : (orden.estado === 2 ? '🔽' : '') }}
+      </span>
+    </th>
+  </tr>
+</thead>
+  <tbody>
+  <tr v-for="item in tablaRegistrosOrdenada" :key="item.nombre" class="border-b border-gray-700 hover:bg-gray-800/50">
+    <td class="p-3 text-gray-300">{{ item.nombre }}</td>
+    <td class="p-3 text-gray-300">{{ item.filas?.toLocaleString() || 0 }}</td>
+  </tr>
+</tbody>
+</table>
   </div>
 </section>
     </div>
@@ -432,6 +535,14 @@ onMounted(cargarBases);
 .table-name-cell { font-family: 'Courier New', Courier, monospace; font-weight: 500; color: var(--text-main); }
 .summary-table th { background: var(--bg-sidebar); color: #f3a412 !important; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 1px; }
 .summary-table tbody tr:nth-child(even) { background: rgba(128, 128, 128, 0.03); }
+.cabecera-ordenable {
+  cursor: pointer;
+  user-select: none; /* Evita que el texto se ponga azul al hacer muchos clicks */
+  transition: background-color 0.2s;
+}
 
+.cabecera-ordenable:hover {
+  background-color: rgba(255, 255, 255, 0.1); /* Un ligero brillo al pasar el ratón */
+}
 @keyframes spin { to { transform: rotate(360deg); } }
 </style>

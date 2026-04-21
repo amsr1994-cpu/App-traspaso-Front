@@ -3,8 +3,8 @@
     
     <header class="page-header">
       <div class="title-group">
-        <span class="header-icon">📂</span>
-        <h3>Panel de Control de Archivos Migrados</h3>
+        <span class="header-icon"></span>
+        <h3>📂Panel de Control de Archivos Migrados</h3>
       </div>
       <p class="subtitle">Visualización en tiempo real de los últimos elementos transferidos con éxito.</p>
     </header>

@@ -21,6 +21,7 @@ const toggleTheme = () => {
   isLightMode.value = !isLightMode.value;
   localStorage.setItem('theme', isLightMode.value ? 'light' : 'dark');
   applyTheme();
+  window.dispatchEvent(new Event('theme-changed'));
 };
 
 // Aplicamos la clase 'light-mode' al body para que afecte a TODA la web, incluidas las vistas
