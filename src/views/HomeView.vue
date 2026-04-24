@@ -2,15 +2,11 @@
   <div class="home-wrapper">
     <transition name="fade-out-splash">
       <div v-if="showSplash" class="splash-screen">
-        <div class="scene-3d">
-          <div class="rocket-wrapper">
-            <div class="rocket-body">
-              <span class="rocket-text">AMS <span class="sub-text">TRASPASOS</span></span>
-            </div>
-            <div class="rocket-nose"></div>
-            <div class="rocket-fins"></div>
-            <div class="rocket-fire"></div>
-          </div>
+        <div class="sync-loader">
+          <div class="ring"></div>
+          <div class="ring"></div>
+          <div class="ring"></div>
+          <span class="sync-text">AM SYSTEM </span>
         </div>
       </div>
     </transition>
@@ -81,7 +77,7 @@ const renderHomeChart = () => {
 
   const ctx = homeChartRef.value.getContext('2d');
   const gradient = ctx.createLinearGradient(0, 0, 0, 300);
-  gradient.addColorStop(0, 'rgba(52, 152, 219, 0.3)');
+  gradient.addColorStop(0, 'rgba(52, 152, 219, 0.4)');
   gradient.addColorStop(1, 'rgba(52, 152, 219, 0)');
 
   homeChartInstance = new Chart(ctx, {
@@ -92,6 +88,11 @@ const renderHomeChart = () => {
         label: 'Accesos',
         data: [65, 59, 80, 81, 56, 40, 30],
         borderColor: '#3498db',
+        borderWidth: 3,
+        pointBackgroundColor: '#3498db',
+        pointRadius: 4,
+        pointHoverRadius: 8,
+        pointHoverBackgroundColor: '#ffffff',
         fill: true,
         backgroundColor: gradient,
         tension: 0.4
@@ -100,7 +101,21 @@ const renderHomeChart = () => {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      interaction: { intersect: false, mode: 'index' },
+      animations: {
+        y: { duration: 2000, from: 500 },
+        tension: { duration: 3000, easing: 'linear', from: 0.3, to: 0.5, loop: true }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          enabled: true,
+          backgroundColor: 'rgba(11, 30, 36, 0.9)',
+          padding: 12,
+          cornerRadius: 10,
+          callbacks: { label: (context) => `📈 ${context.parsed.y} Accesos` }
+        }
+      },
       scales: {
         y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
         x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
@@ -110,6 +125,7 @@ const renderHomeChart = () => {
 };
 
 onMounted(() => {
+  // Duración del splash igual que antes para que no se haga largo
   setTimeout(async () => {
     showSplash.value = false;
     await nextTick();
@@ -119,15 +135,13 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* --- CONTENEDORES --- */
+/* --- ESTRUCTURA Y SCROLL --- */
 .home-wrapper { height: 100vh; background-color: var(--bg-app); overflow: hidden; }
 
-/* CLASE MÁGICA DE SCROLL (Invisible para el profesor) */
 .scroll-activo {
   flex: 1;
   height: 100%;
   overflow-y: auto !important;
-  overflow-x: hidden;
   padding: 30px;
   max-width: 1200px;
   margin: 0 auto;
@@ -135,14 +149,51 @@ onMounted(() => {
 }
 .scroll-activo::-webkit-scrollbar { display: none; }
 
-/* --- SPLASH SCREEN --- */
-.splash-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0b0f19; display: flex; align-items: center; justify-content: center; z-index: 9999; }
-.scene-3d { perspective: 1000px; }
-.rocket-wrapper { position: relative; width: 280px; height: 70px; animation: flyTowardsUs 2.5s cubic-bezier(0.15, 0.85, 0.45, 1) forwards; }
-.rocket-body { width: 100%; height: 100%; background: #3498db; border-radius: 40px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 900; font-size: 1.5rem; position: relative; z-index: 2; box-shadow: 0 5px 20px rgba(52, 152, 219, 0.4); }
-.rocket-nose { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); width: 35px; height: 35px; background: #e74c3c; clip-path: polygon(100% 50%, 0 0, 0 100%); }
-.rocket-fins { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 40px; height: 100px; background: #e74c3c; clip-path: polygon(0% 0%, 100% 30%, 100% 70%, 0% 100%); z-index: 1; }
-.rocket-fire { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); width: 50px; height: 40px; background: linear-gradient(to left, #f1c40f, transparent); filter: blur(4px); animation: flicker 0.1s infinite; }
+/* --- NUEVO SPLASH SCREEN (Opción 3) --- */
+.splash-screen {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: #0b0f19; display: flex; align-items: center; justify-content: center; z-index: 9999;
+}
+
+.sync-loader {
+  position: relative; width: 180px; height: 180px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.ring {
+  position: absolute; width: 100%; height: 100%;
+  border: 4px solid transparent; border-radius: 50%;
+  border-top-color: #3498db;
+  animation: spin-ring 2s linear infinite;
+}
+
+.ring:nth-child(2) {
+  width: 80%; height: 80%;
+  border-top-color: #2ecc71;
+  animation-duration: 1.5s;
+  animation-direction: reverse;
+}
+
+.ring:nth-child(3) {
+  width: 60%; height: 60%;
+  border-top-color: #f1c40f;
+  animation-duration: 1s;
+}
+
+.sync-text {
+  color: white; font-size: 0.7rem; font-weight: bold;
+  letter-spacing: 3px; animation: pulse-text 1.5s infinite;
+}
+
+@keyframes spin-ring {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes pulse-text {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
 
 /* --- DASHBOARD --- */
 .home-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
@@ -151,7 +202,7 @@ onMounted(() => {
 .status-dot { width: 8px; height: 8px; background: #2ecc71; border-radius: 50%; box-shadow: 0 0 8px #2ecc71; animation: pulse 2s infinite; }
 
 .stats-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
-.stat-card { background: var(--bg-card); padding: 20px; border-radius: 15px; border: 1px solid var(--border-ui); display: flex; align-items: center; gap: 15px; transition: transform 0.3s ease, box-shadow 0.3s ease; }
+.stat-card { background: var(--bg-card); padding: 20px; border-radius: 15px; border: 1px solid var(--border-ui); display: flex; align-items: center; gap: 15px; transition: transform 0.3s; }
 .stat-card:hover { transform: translateY(-5px); box-shadow: 0 8px 15px rgba(0,0,0,0.2); border-color: #3498db; }
 .stat-icon { font-size: 1.5rem; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
 .stat-icon.orange { background: rgba(230, 126, 34, 0.1); }
@@ -161,19 +212,10 @@ onMounted(() => {
 .stat-label { color: var(--text-muted); font-size: 0.85rem; }
 
 .main-chart-section { background: var(--bg-card); padding: 20px; border-radius: 15px; border: 1px solid var(--border-ui); margin-bottom: 40px; }
-.canvas-container { height: 250px; }
+.canvas-container { height: 280px; }
 
-/* --- ANIMACIONES --- */
-@keyframes flyTowardsUs { 
-  0% { transform: translateZ(-2000px) rotateX(20deg); opacity: 0; }
-  20% { opacity: 1; }
-  80% { transform: translateZ(100px) scale(1); opacity: 1; }
-  100% { transform: translateZ(800px) scale(4); opacity: 0; }
-}
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-@keyframes flicker { 0%, 100% { transform: translateY(-50%) scale(1); } 50% { transform: translateY(-50%) scale(1.2); } }
-
-.fade-out-splash-leave-active { transition: opacity 0.5s; }
+/* TRANSICIONES */
+.fade-out-splash-leave-active { transition: opacity 0.5s ease; }
 .fade-out-splash-leave-to { opacity: 0; }
 .fade-in-content-enter-active { transition: opacity 1s ease-out 0.3s; }
 .fade-in-content-enter-from { opacity: 0; }
