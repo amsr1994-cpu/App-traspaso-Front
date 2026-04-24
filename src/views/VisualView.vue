@@ -104,17 +104,28 @@ onMounted(cargarArchivos);
 </script>
 
 <style scoped>
-/* --- ACTUALIZACIÓN MODO CLARO --- */
-
+/* --- 1. CONFIGURACIÓN DEL SCROLL --- */
 .galeria-page {
   padding: 30px;
-  background-color: var(--bg-body); /* Adaptable */
-  color: var(--text-main);          /* Adaptable */
-  min-height: 100vh;
+  background-color: var(--bg-body);
+  color: var(--text-main);
+  /* CORRECCIÓN: Altura fija y scroll activo */
+  height: 100vh;
+  overflow-y: auto !important;
+  overflow-x: hidden;
   transition: background-color 0.3s, color 0.3s;
+  
+  /* Ocultamos la barra visualmente como en las otras vistas */
+  scrollbar-width: none; 
+  -ms-overflow-style: none;
 }
 
-/* Cabecera */
+/* Ocultar barra en Chrome/Safari */
+.galeria-page::-webkit-scrollbar {
+  display: none !important;
+}
+
+/* --- 2. CABECERA --- */
 .page-header {
   margin-bottom: 40px;
   border-bottom: 1px solid var(--border-ui);
@@ -141,7 +152,7 @@ onMounted(cargarArchivos);
   align-items: center;
   justify-content: center;
   height: 300px;
-  background: var(--hover-ui); /* Adaptado */
+  background: var(--hover-ui);
   border-radius: 12px;
   border: 1px dashed var(--border-ui);
   color: var(--text-muted);
@@ -162,14 +173,16 @@ onMounted(cargarArchivos);
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 25px;
+  /* Espacio extra al final para que no pegue abajo */
+  padding-bottom: 50px;
 }
 
 .card-archivo {
-  background-color: var(--bg-card); /* Adaptado: #0d2b33 o #ffffff */
+  background-color: var(--bg-card);
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--border-ui);
-  box-shadow: 0 4px 6px rgba(0,0,0,0.1); /* Sombra más suave */
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
   transition: all 0.3s ease;
 }
 
@@ -182,16 +195,12 @@ onMounted(cargarArchivos);
 /* --- ÁREA DE PREVIEW --- */
 .preview-area {
   height: 120px;
-  background: #000; /* Las imágenes suelen verse mejor sobre negro */
+  background: #000;
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
 }
-
-/* Si prefieres que el fondo del preview cambie en modo claro, usa esto:
-body.light-mode .preview-area { background: #f0f2f5; } 
-*/
 
 .miniatura-img {
   max-width: 100%;
@@ -224,7 +233,7 @@ body.light-mode .preview-area { background: #f0f2f5; }
   margin: 0;
   font-size: 0.9rem;
   font-weight: 500;
-  color: var(--text-main); /* Adaptable */
+  color: var(--text-main);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -244,14 +253,15 @@ body.light-mode .preview-area { background: #f0f2f5; }
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: #3aa6ff; /* Mantener azul accent */
-  color: white !important; /* Siempre blanco para contraste */
+  background-color: #3aa6ff;
+  color: white !important;
   text-decoration: none;
   padding: 10px 15px;
   border-radius: 8px;
   font-size: 0.85rem;
   font-weight: 600;
   transition: background-color 0.2s;
+  margin-top: 10px;
 }
 
 .btn-action:hover {

@@ -144,90 +144,44 @@ onMounted(cargarLista);
 </template>
 
 <style scoped>
-/* --- ACTUALIZACIÓN MODO CLARO --- */
-
+/* --- 1. CONTENEDOR PRINCIPAL --- */
 .sql-manager { 
   display: flex; 
-  height: 100vh; 
-  background: var(--bg-content); /* Adaptable */
-  color: var(--text-main); 
+  flex-direction: row;
+  height: calc(100vh - 60px); /* Altura fija para evitar el scroll global */
+  width: 100%;
+  background: var(--bg-content); 
   overflow: hidden; 
-  font-size: 0.9rem; 
+  gap: 20px;
 }
 
-/* Sidebar Local */
+/* --- 2. SIDEBAR (LISTA DE ARCHIVOS) --- */
 .local-sidebar { 
-  width: 260px; 
-  background: var(--bg-sidebar); /* Adaptable */
-  border-right: 1px solid var(--border-ui); 
+  width: 270px; 
+  flex-shrink: 0;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-ui); 
+  border-radius: 12px;
   display: flex; 
   flex-direction: column; 
-  transition: background-color 0.3s;
-}
-
-.sidebar-header { 
-  padding: 15px; 
-  display: flex; 
-  justify-content: space-between; 
-  align-items: center; 
-  border-bottom: 1px solid var(--border-ui); 
-}
-
-.sidebar-header h2 { 
-  font-size: 0.85rem; 
-  color: #919190; /* Mantenemos el dorado corporativo */
-  margin: 0; 
-  letter-spacing: 0.5px; 
-}
-
-.btn-new { 
-  background: #2ecc71; 
-  border: none; 
-  padding: 4px 10px; 
-  border-radius: 4px; 
-  color: white; 
-  cursor: pointer; 
-  font-weight: bold; 
-  font-size: 0.75rem; 
+  height: 100%; 
 }
 
 .file-list { 
   list-style: none; 
   padding: 0; 
   margin: 0; 
-  overflow-y: auto; 
-  flex-grow: 1; 
+  flex: 1; 
+  overflow-y: auto !important; 
 }
 
-.file-list li { 
-  padding: 8px 15px; 
-  cursor: pointer; 
-  border-bottom: 1px solid var(--border-ui); 
-  transition: 0.2s; 
-  font-size: 0.8rem; 
-  color: var(--text-muted);
-  white-space: nowrap; 
-  overflow: hidden; 
-  text-overflow: ellipsis; 
-}
-
-.file-list li:hover { 
-  background: var(--hover-ui); 
-}
-
-.file-list li.active { 
-  background: var(--hover-ui); 
-  color: #ffd700; 
-  border-left: 3px solid #ffd700; 
-  padding-left: 12px; 
-}
-
-/* Área del Editor */
+/* --- 3. EDITOR --- */
 .editor-area { 
-  flex-grow: 1; 
+  flex: 1; 
   display: flex; 
   flex-direction: column; 
-  background: var(--bg-content); 
+  height: 100%; 
+  min-width: 0;
 }
 
 .editor-container { 
@@ -235,102 +189,87 @@ onMounted(cargarLista);
   flex-direction: column; 
   height: 100%; 
   padding: 15px; 
+  background-color: var(--bg-card);
+  border-radius: 12px;
+  border: 1px solid var(--border-ui);
 }
 
-.editor-header { 
-  display: flex; 
-  justify-content: space-between; 
-  align-items: center; 
-  margin-bottom: 10px; 
-}
-
-.filename-input { 
-  background: var(--input-bg); /* Adaptable: #051419 o #ffffff */
-  border: 1px solid var(--border-ui); 
-  color: #2ecc71; /* Color verde de código */
-  padding: 6px 10px; 
-  border-radius: 4px; 
-  width: 280px; 
-  font-family: monospace; 
-  font-size: 0.8rem; 
-}
-
-.input-group label { 
-  display: block; 
-  font-size: 0.65rem; 
-  color: var(--text-muted); 
-  margin-bottom: 2px; 
-}
-
-.actions { display: flex; gap: 8px; }
-
-.btn-save { 
-  background: #007bff; 
-  border: none; 
-  padding: 6px 15px; 
-  border-radius: 4px; 
-  color: white; 
-  cursor: pointer; 
-  font-size: 0.8rem; 
-  font-weight: bold; 
-}
-
-.btn-delete { 
-  background: transparent; 
-  border: 1px solid #e74c3c; 
-  color: #e74c3c; 
-  padding: 5px 12px; 
-  border-radius: 4px; 
-  cursor: pointer; 
-  font-size: 0.8rem; 
-}
-
-/* El Editor SQL */
 .sql-editor { 
-  flex-grow: 1; 
-  background: var(--input-bg); /* Adaptable */
-  color: var(--text-main);     /* Adaptable */
+  flex: 1; 
+  background: #1e1e1e; 
+  color: #d4d4d4; 
   border: 1px solid var(--border-ui); 
   border-radius: 8px; 
   padding: 15px; 
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace; 
+  font-family: 'Consolas', monospace; 
   font-size: 0.85rem; 
   resize: none; 
-  outline: none; 
-  line-height: 1.4; 
-  transition: background-color 0.3s, color 0.3s;
+  outline: none;
+  overflow-y: auto !important; 
 }
 
-.sql-editor:focus { 
-  border-color: #007bff; 
+/* --- 4. CLASE PARA OCULTAR BARRAS VISUALES --- */
+.scroll-activo {
+  scrollbar-width: none; 
+}
+.scroll-activo::-webkit-scrollbar {
+  display: none; 
 }
 
-/* Mensajes de Estado */
-.status-msg { 
-  padding: 6px 10px; 
-  border-radius: 4px; 
-  margin-bottom: 10px; 
-  font-size: 0.75rem; 
-}
+/* Resto de tus estilos base */
+.sidebar-header { padding: 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-ui); }
+.sidebar-header h2 { font-size: 0.85rem; color: #919190; margin: 0; }
+.btn-new { background: #2ecc71; border: none; padding: 4px 10px; border-radius: 4px; color: white; cursor: pointer; font-weight: bold; font-size: 0.75rem; }
+.file-list li { padding: 8px 15px; cursor: pointer; border-bottom: 1px solid var(--border-ui); transition: 0.2s; font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-list li.active { background: var(--hover-ui); color: #ffd700; border-left: 3px solid #ffd700; padding-left: 12px; }
+.editor-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 15px; }
+.filename-input { background: var(--input-bg); border: 1px solid var(--border-ui); color: #2ecc71; padding: 8px; border-radius: 6px; width: 100%; }
+.btn-save { background: #007bff; border: none; padding: 6px 15px; border-radius: 4px; color: white; cursor: pointer; font-weight: bold; }
+.btn-delete { background: transparent; border: 1px solid #e74c3c; color: #e74c3c; padding: 5px 12px; border-radius: 4px; }
+.no-selection { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; color: var(--text-muted); background: var(--bg-body); border-radius: 12px; }
+.empty-icon { font-size: 4rem; margin-bottom: 15px; opacity: 0.2; }
 
-.success { background: rgba(46, 204, 113, 0.2); color: #2ecc71; border: 1px solid rgba(46, 204, 113, 0.3); }
+/* --- 5. CORRECCIÓN VISTA MÓVIL (768px) --- */
+@media (max-width: 768px) {
+  .sql-manager { 
+    flex-direction: column !important; 
+    height: calc(100vh - 100px); /* Ajustamos altura para que quepa todo en el visor móvil */
+    gap: 10px;
+  }
 
-/* Estado vacío */
-.no-selection { 
-  flex-grow: 1; 
-  display: flex; 
-  flex-direction: column; 
-  justify-content: center; 
-  align-items: center; 
-  color: var(--text-muted); 
-  background: var(--bg-body); 
-  font-size: 0.85rem; 
-}
+  .local-sidebar { 
+    width: 100% !important; 
+    height: 180px !important; /* Altura fija para la lista de archivos arriba */
+    flex-shrink: 0;
+  }
 
-.empty-icon { 
-  font-size: 4rem; 
-  margin-bottom: 15px; 
-  opacity: 0.2; 
-  color: var(--text-main);
+  .editor-area {
+    flex: 1; /* El editor ocupa todo el espacio restante abajo */
+    width: 100% !important;
+    min-height: 0; /* Permite que el flex funcione con el scroll interno */
+  }
+
+  .editor-container {
+    padding: 10px;
+  }
+
+  .editor-header {
+    flex-direction: column; /* Input arriba, botones abajo */
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .actions {
+    justify-content: space-between;
+  }
+
+  .btn-save, .btn-delete {
+    flex: 1; /* Botones anchos para dedos */
+    padding: 10px;
+  }
+
+  .filename-input {
+    width: 100%;
+  }
 }
 </style>

@@ -223,39 +223,42 @@ const cargarContenidoTabla = async (nuevaPagina = 1) => {
 };
 
 /** RENDERIZADO DE GRÁFICOS (CORRECCIÓN MODO CLARO Y SATURACIÓN) */
+/**
+ * Función principal para renderizar los gráficos (Líneas y Barras)
+ */
 const renderCharts = async () => {
   const data = statsAcceso.value;
+  // Validación de datos inicial
   if (!data || !data.porFecha) return;
 
   await nextTick();
-  // Damos un margen para que el navegador aplique los colores
+  // Pequeño delay para asegurar que el DOM y las clases de modo oscuro estén aplicadas
   await new Promise(resolve => setTimeout(resolve, 200));
 
-  // --- DETECCIÓN BASADA EN TU CLASE DEL SIDEBAR ---
-  // Si el body tiene 'light-mode', NO es modo oscuro.
+  // --- DETECCIÓN DE MODO OSCURO ---
+  // Si el body NO tiene la clase 'light-mode', asumimos que es modo oscuro
   const isDarkMode = !document.body.classList.contains('light-mode');
-
   const textColor = isDarkMode ? '#FFFFFF' : '#111111'; 
   const gridColor = isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
 
-  // Consola para estar 100% seguros
-  console.log("¿Es modo oscuro?:", isDarkMode, "| Color texto:", textColor);
-
-  // --- CONFIGURACIÓN GLOBAL ---
+  // Configuración global de Chart.js para que los textos hereden el color del tema
   Chart.defaults.color = textColor;
   Chart.defaults.scale.ticks.color = textColor;
 
-  // Limpieza total
+  // Limpieza: Destruir instancias previas para evitar que los gráficos se solapen
   chartInstances.forEach(c => { if(c) c.destroy(); });
   chartInstances = [];
 
   try {
+    // --- 1. GRÁFICO DE LÍNEAS (Accesos por Fecha) ---
     if (chartLineRef.value) {
-      chartInstances.push(new Chart(chartLineRef.value.getContext('2d'), {
+      const ctxLine = chartLineRef.value.getContext('2d');
+      chartInstances.push(new Chart(ctxLine, {
         type: 'line',
         data: {
           labels: data.porFecha.map(d => {
             const f = new Date(d.fecha || d.Fecha);
+            // Si es vista anual (mes 0), mostramos día y mes corto, si no, solo día
             return mesSeleccionado.value === 0 
               ? f.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
               : f.toLocaleDateString('es-ES', { day: 'numeric' });
@@ -265,11 +268,16 @@ const renderCharts = async () => {
             data: data.porFecha.map(d => d.total || d.Total),
             borderColor: '#2ecc71',
             backgroundColor: 'rgba(46, 204, 113, 0.1)',
-            fill: true, tension: 0.3, borderWidth: 3, pointRadius: mesSeleccionado.value === 0 ? 1 : 3
+            fill: true, 
+            tension: 0.3, 
+            borderWidth: 3, 
+            pointRadius: mesSeleccionado.value === 0 ? 1 : 3
           }]
         },
         options: {
-          responsive: true, maintainAspectRatio: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { bottom: 20 } },
           plugins: { 
             legend: { labels: { color: textColor } } 
           },
@@ -277,13 +285,14 @@ const renderCharts = async () => {
             y: { 
               beginAtZero: true, 
               grid: { color: gridColor },
-              ticks: { color: textColor, display: true } // Forzado
+              ticks: { color: textColor } 
             },
             x: { 
               grid: { display: false },
               ticks: { 
-                color: textColor, // Forzado
-                maxRotation: 45, 
+                color: textColor,
+                maxRotation: 45,
+                minRotation: 45, 
                 autoSkip: true,
                 maxTicksLimit: mesSeleccionado.value === 0 ? 12 : 31 
               }
@@ -293,83 +302,117 @@ const renderCharts = async () => {
       }));
     }
 
+    // --- 2. GRÁFICO DE BARRAS (Top Usuarios) ---
     if (chartBarRef.value) {
-      chartInstances.push(new Chart(chartBarRef.value.getContext('2d'), {
+      const esMovil = window.innerWidth < 768;
+      const limite = esMovil ? 5 : 10; // Menos usuarios en móvil para no saturar
+      const datosFiltrados = data.porUsuario.slice(0, limite);
+      const ctxBar = chartBarRef.value.getContext('2d');
+
+      chartInstances.push(new Chart(ctxBar, {
         type: 'bar',
         data: {
-          labels: data.porUsuario.map(u => (u.usuario || u.Usuario || '').split('@')[0]),
+          labels: datosFiltrados.map(u => {
+            // Limpiamos el email y nos quedamos solo con el nombre
+            let nombre = (u.usuario || u.Usuario || '').split('@')[0];
+            // Truncamos el nombre según el dispositivo para que no se corten
+            if (esMovil && nombre.length > 8) return nombre.substring(0, 7) + '...';
+            if (!esMovil && nombre.length > 15) return nombre.substring(0, 12) + '...';
+            return nombre;
+          }),
           datasets: [{ 
             label: 'Accesos', 
-            data: data.porUsuario.map(u => u.total || u.Total), 
+            data: datosFiltrados.map(u => u.total || u.Total), 
             backgroundColor: '#3498db', 
-            borderRadius: 4 
+            borderRadius: 8,
+            maxBarThickness: 40
           }]
         },
         options: {
-          responsive: true, maintainAspectRatio: false,
-          plugins: { 
-            legend: { display: false } 
-          },
+          responsive: true, 
+          maintainAspectRatio: false,
+          layout: { padding: { bottom: 30 } },
+          plugins: { legend: { display: false } },
           scales: {
             y: { 
               grid: { color: gridColor },
-              ticks: { color: textColor } // Forzado
+              ticks: { color: textColor } 
             },
             x: { 
+              grid: { display: false },
               ticks: { 
-                color: textColor, // Forzado
-                font: { size: 10 },
-                maxRotation: 45
-              } 
+                color: textColor,
+                font: { size: esMovil ? 9 : 11 },
+                maxRotation: 45,
+                minRotation: 45,
+                autoSkip: false
+              }
             }
           }
         }
       }));
     }
-  } catch (err) { console.error(err); }
+  } catch (err) {
+    console.error("Error al renderizar los gráficos:", err);
+  }
 };
 
-const sortColumn = ref('Id'); // Columna por la que ordenamos
-const isDescending = ref(true); // Dirección del orden
+/**
+ * Lógica de ordenación para la tabla de logs
+ */
+const sortColumn = ref('Id');
+const isDescending = ref(true);
 
 const cambiarOrden = (columna) => {
   if (sortColumn.value === columna) {
-    // Si clicamos en la misma, invertimos el orden
+    // Si es la misma columna, invertimos el sentido
     isDescending.value = !isDescending.value;
   } else {
-    // Si es una nueva, empezamos de forma descendente
+    // Si es nueva columna, ponemos descendente por defecto
     sortColumn.value = columna;
     isDescending.value = true;
   }
-  // Volvemos a la página 1 con el nuevo orden
+  // Recargamos los datos de la tabla con el nuevo orden
   cargarContenidoTabla(1);
 };
 
-
-// Borra los dos onMounted que tienes y deja solo este:
+/**
+ * Hook de montaje del componente
+ */
 onMounted(() => {
+  // Carga inicial de bases de datos
   cargarBases();
 
-  // Escuchamos el grito del Sidebar
+  // Escuchamos el evento personalizado del cambio de tema
   window.addEventListener('theme-changed', () => {
+    // Esperamos a que los estilos se apliquen antes de redibujar
     setTimeout(() => {
       renderCharts();
     }, 200);
   });
 });
+
 </script>
 
 <template>
   <div class="stats-container">
-    <header class="stats-header">
-      <div class="title-section">
-        <h3>📈ESTADÍSTICAS</h3><span class="main-icon"></span> 
-      </div>
-      <select v-model="dbSeleccionada" @change="cargarTablas" class="theme-select db-main-select">
-        <option value="">-- Selecciona Base de Datos --</option>
-        <option v-for="db in listaBBDD" :key="db" :value="db">{{ db }}</option>
-      </select>
-    </header>
+   <header class="header-centrado">
+  <div class="brand-group">
+    <span class="main-icon"></span> 
+    <h3 class="title-stats">📈ESTADÍSTICAS</h3>
+  </div>
+
+  <div class="selector-group">
+    <select 
+      v-model="dbSeleccionada" 
+      @change="cargarTablas" 
+      class="theme-select db-main-select"
+    >
+      <option value="">-- Selecciona Base de Datos --</option>
+      <option v-for="db in listaBBDD" :key="db" :value="db">{{ db }}</option>
+    </select>
+  </div>
+</header>
 
     <div v-if="cargando" class="loading-state">
       <div class="spinner"></div>
@@ -394,14 +437,18 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="chart-container">
+      <div class="charts-secondary-row">
+  
+    <div class="chart-container">
+
         <h3>👥 Top Usuarios</h3>
+
         <canvas ref="chartBarRef"></canvas>
       </div>
-
-      <div class="audit-section scroll-fix">
+     <div class="audit-section scroll-fix">
         <h3>📅 Desglose por Tiempo</h3>
-        <div class="table-scroll">
+     <div class="table-scroll">
+
           <table class="access-table">
             <thead><tr><th>Año</th><th>Mes</th><th>Total</th></tr></thead>
             <tbody>
@@ -413,6 +460,7 @@ onMounted(() => {
         </div>
       </div>
     </div>
+  </div>
 
     <div v-else-if="dbSeleccionada === 'AyFaResidenciaLOG' && !cargando" class="log-viewer-wrapper">
       <div class="audit-section log-main-box">
@@ -500,51 +548,53 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.stats-container { padding: 25px; background: var(--bg-content); min-height: 100vh; color: var(--text-main); transition: background 0.3s; }
-.stats-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-ui); margin-bottom: 30px; padding-bottom: 15px; }
+/* ============================================================
+   1. ESTRUCTURA (Elimina la doble barra de scroll)
+   ============================================================ */
 
-.theme-select { background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border-ui); padding: 8px 12px; border-radius: 8px; outline: none; }
-.db-main-select { border-color: #f3a412; min-width: 250px; }
+/* Bloqueamos el scroll del navegador para que no haya conflicto */
+:deep(html), :deep(body) {
+  margin: 0 !important;
+  padding: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
 
-/* KPIs */
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; margin-bottom: 30px; }
-.kpi-card { background: var(--bg-sidebar); border: 1px solid var(--border-ui); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 15px; }
-.kpi-icon-bg { font-size: 2rem; background: rgba(128,128,128,0.1); padding: 10px; border-radius: 8px; }
-.highlight { border: 2px solid #f3a412; }
+/* Solo este contenedor tendrá el scroll de la página */
+.stats-container {
+  height: 100vh;           /* Altura total de la pantalla */
+  overflow-y: auto;        /* Solo UNA barra de scroll aquí */
+  overflow-x: hidden;
+  background: var(--bg-content);
+  color: var(--text-main);
+  padding: 30px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;               /* Espacio entre secciones */
+}
 
-/* GRÁFICOS */
-.dashboard-acceso { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
-.full-width { grid-column: span 2; }
-.chart-container { background: var(--bg-sidebar); border: 1px solid var(--border-ui); padding: 20px; border-radius: 12px; height: 420px; display: flex; flex-direction: column; }
-.chart-header-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
-.canvas-wrapper { flex-grow: 1; min-height: 0; position: relative; }
+/* ============================================================
+   2. CABECERAS (Selector y Badge a la derecha)
+   ============================================================ */
 
-/* TABLAS Y SCROLL */
-.audit-section { background: var(--bg-sidebar); border: 1px solid var(--border-ui); padding: 20px; border-radius: 12px; height: 420px; display: flex; flex-direction: column; overflow: hidden; }
-.scroll-fix { height: 420px; }
-.table-scroll { flex-grow: 1; overflow-y: auto; margin-top: 10px; border: 1px solid var(--border-ui); border-radius: 8px; }
+.header-centrado {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center;
+  width: 100%;
+  border-bottom: 1px solid var(--border-ui);
+  padding-bottom: 15px;
+}
 
-.access-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-.access-table th { text-align: left; padding: 12px; border-bottom: 2px solid var(--border-ui); background: var(--bg-sidebar); position: sticky; top: 0; z-index: 10; color: #48b348; }
-.access-table td { padding: 12px; border-bottom: 1px solid var(--border-ui); color: var(--text-main); }
+.audit-header {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 15px;
+}
 
-/* VISTA DE LOGS */
-.log-viewer-wrapper { width: 100%; display: flex; justify-content: center; }
-.log-main-box { width: 100%; max-width: 1500px; height: 750px; }
-.log-db-select { width: 100%; margin-top: 10px; }
-.log-table-container { flex-grow: 1; display: flex; flex-direction: column; overflow: hidden; margin-top: 15px; }
-.log-inner-scroll { border: 1px solid var(--border-ui); }
-.log-table { font-family: monospace; font-size: 0.75rem; }
-
-/* PAGINACIÓN */
-.pagination-bar { display: flex; justify-content: center; align-items: center; gap: 15px; padding: 15px; background: var(--bg-sidebar); }
-.btn-nav { background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border-ui); padding: 6px 12px; border-radius: 6px; cursor: pointer; }
-.btn-nav:disabled { opacity: 0.3; cursor: not-allowed; }
-
-.btn-primary { background: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
-.spinner { width: 50px; height: 50px; border: 5px solid rgba(128,128,128,0.2); border-top-color: #f3a412; border-radius: 50%; animation: spin 1s linear infinite; margin: 20px auto; }
-
-/* Badge de conteo */
 .table-badge {
   background: rgba(243, 164, 18, 0.1);
   color: #f3a412;
@@ -555,37 +605,171 @@ onMounted(() => {
   border: 1px solid rgba(243, 164, 18, 0.3);
 }
 
-/* Ajustes de la tabla de resumen automático */
-.summary-box { height: 450px; margin-top: 20px; }
-.text-right { text-align: right !important; }
-.table-name-cell { font-family: 'Courier New', Courier, monospace; font-weight: 500; color: var(--text-main); }
-.summary-table th { background: var(--bg-sidebar); color: #f3a412 !important; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 1px; }
-.summary-table tbody tr:nth-child(even) { background: rgba(128, 128, 128, 0.03); }
-.cabecera-ordenable {
-  cursor: pointer;
-  user-select: none; /* Evita que el texto se ponga azul al hacer muchos clicks */
-  transition: background-color 0.2s;
+/* ============================================================
+   3. KPIs (Fix letras Documentos)
+   ============================================================ */
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px;
 }
 
-.cabecera-ordenable:hover {
-  background-color: rgba(255, 255, 255, 0.1); /* Un ligero brillo al pasar el ratón */
+.kpi-card {
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-ui);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
 }
 
-.sortable-header {
-  cursor: pointer;
-  user-select: none;
-  transition: background 0.2s;
+.kpi-info { min-width: 0; flex: 1; }
+
+.kpi-label {
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
 }
 
-.sortable-header:hover {
-  background: rgba(243, 164, 18, 0.1) !important;
-  color: #f3a412;
+/* ============================================================
+   4. GRÁFICOS (Gráfico GRANDE y alineación simétrica)
+   ============================================================ */
+
+/* EL GRÁFICO PRINCIPAL */
+.chart-container.full-width {
+  height: 500px !important; /* Ahora sí crecerá */
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
 }
 
-.sortable-header span {
-  font-size: 0.7rem;
-  margin-left: 5px;
-  color: #f3a412;
+/* LA FILA DE ABAJO (Alineación perfecta) */
+.charts-secondary-row {
+  display: flex !important;
+  flex-direction: row !important;
+  gap: 30px !important;
+  width: 100% !important;
+  align-items: stretch !important; /* Fuerza altura igual */
 }
+
+.charts-secondary-row .chart-container,
+.charts-secondary-row .audit-section {
+  flex: 1 !important;
+  height: 420px !important; /* Altura simétrica */
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas-wrapper, .table-scroll {
+  flex: 1 !important;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* ============================================================
+   5. OTROS (Selects y Animaciones)
+   ============================================================ */
+
+.theme-select { 
+  background: var(--input-bg); 
+  color: var(--text-main); 
+  border: 1px solid var(--border-ui); 
+  padding: 8px 12px; 
+  border-radius: 8px; 
+}
+
+.db-main-select { border-color: #f3a412; min-width: 250px; }
+
+.access-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.access-table th { 
+  text-align: left; 
+  padding: 12px; 
+  background: var(--bg-sidebar); 
+  position: sticky; 
+  top: 0; 
+  color: #48b348; 
+}
+.access-table td { padding: 12px; border-bottom: 1px solid var(--border-ui); }
+
+.spinner { 
+  width: 50px; height: 50px; border: 5px solid rgba(128,128,128,0.2); 
+  border-top-color: #f3a412; border-radius: 50%; 
+  animation: spin 1s linear infinite; margin: 20px auto; 
+}
+
 @keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 1024px) {
+  .charts-secondary-row { flex-direction: column; }
+  .chart-container.full-width { height: 400px !important; }
+}
+/* --- MEJORA VISTA MÓVIL (Título y Selector) --- */
+@media (max-width: 768px) {
+  /* Apilamos el título y el selector verticalmente */
+  .header-centrado {
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 15px;
+    text-align: center;
+    padding: 15px 10px !important;
+  }
+
+  /* Ajustamos el grupo del título */
+  .brand-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .title-stats {
+    font-size: 1.4rem !important;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  /* Hacemos que el selector de BBDD ocupe buen espacio y sea fácil de tocar */
+  .db-main-select {
+    width: 100% !important;
+    min-width: unset !important;
+    max-width: 300px;
+    margin: 0 auto;
+  }
+
+  /* Aprovechamos para ajustar las tarjetas de métricas en móvil */
+  .kpi-grid {
+    grid-template-columns: 1fr !important; /* Una sola columna para que no se corten */
+    gap: 12px;
+  }
+
+  /* Reducimos el tamaño de los gráficos en móvil para que no ocupen toda la pantalla */
+  .chart-container.full-width {
+    height: 350px !important;
+  }
+
+  .charts-secondary-row .chart-container,
+  .charts-secondary-row .audit-section {
+    height: 400px !important;
+  }
+}
+/* Añade este bloque al final de tu CSS para mover la fecha a la derecha */
+.chart-header-actions {
+  display: flex !important;
+  justify-content: space-between !important; /* <--- Esta es la orden mágica */
+  align-items: center !important;
+  margin-bottom: 5px;
+}
+
+/* Para que el mes y el año estén juntos a la derecha */
+.filter-group {
+  display: flex !important;
+  gap: 5px !important;
+}
+
 </style>

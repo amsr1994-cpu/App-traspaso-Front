@@ -1,30 +1,32 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 
-// --- LÓGICA DEL SIDEBAR ---
-
-// Estado para controlar si el menú está comprimido
+// --- 1. LÓGICA DEL SIDEBAR (Expandir/Comprimir) ---
 const isCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true');
 
 const toggleSidebar = () => {
   isCollapsed.value = !isCollapsed.value;
-  localStorage.setItem('sidebar_collapsed', isCollapsed.value);
+  // Solo guardamos preferencia en PC, en móvil siempre empieza cerrado
+  if (window.innerWidth > 768) {
+    localStorage.setItem('sidebar_collapsed', isCollapsed.value);
+  }
 };
 
-// --- LÓGICA DEL MODO CLARO (CAMBIO TOTAL) ---
-
-// Recuperamos la preferencia del usuario del localStorage
+// --- 2. LÓGICA DEL MODO CLARO (Lo que faltaba) ---
 const isLightMode = ref(localStorage.getItem('theme') === 'light');
 
-// Función para alternar el tema
+// Función que se ejecuta al pulsar el botón Sol/Luna
 const toggleTheme = () => {
   isLightMode.value = !isLightMode.value;
   localStorage.setItem('theme', isLightMode.value ? 'light' : 'dark');
-  applyTheme();
+  
+  applyTheme(); // Cambia los colores de la web
+
+  // AVISO GLOBAL: Importante para que los gráficos se redibujen
   window.dispatchEvent(new Event('theme-changed'));
 };
 
-// Aplicamos la clase 'light-mode' al body para que afecte a TODA la web, incluidas las vistas
+// Aplica la clase al body
 const applyTheme = () => {
   if (isLightMode.value) {
     document.body.classList.add('light-mode');
@@ -33,14 +35,21 @@ const applyTheme = () => {
   }
 };
 
-// Al arrancar, verificamos qué tema debe estar activo
+// Al cargar el componente, aplicamos el tema guardado
 onMounted(() => {
   applyTheme();
+  if (window.innerWidth <= 768) {
+    isCollapsed.value = true;
+  }
 });
 </script>
 
 <template>
   <div class="app-container">
+    <button class="mobile-menu-toggle" @click="toggleSidebar">
+      {{ isCollapsed ? '☰' : '✕' }}
+    </button>
+    
     <nav class="sidebar" :class="{ 'collapsed': isCollapsed }">
       
       <div class="sidebar-header">
@@ -69,6 +78,12 @@ onMounted(() => {
         </li>
         <li>
           <router-link to="/datos">
+            <span class="nav-icon">📄</span>
+            <span v-show="!isCollapsed" class="nav-text">VISTA DOCUMENTOS</span>
+          </router-link>
+        </li>
+        <li>
+          <router-link to="/nuevo-datos">
             <span class="nav-icon">📊</span>
             <span v-show="!isCollapsed" class="nav-text">VISTA DATOS</span>
           </router-link>
@@ -115,50 +130,87 @@ onMounted(() => {
 </template>
 
 <style>
-/* --- SISTEMA DE VARIABLES PARA TODA LA APP --- */
+/* --- 1. SISTEMA DE VARIABLES Y RESET TOTAL (Elimina scroll derecho) --- */
 :root {
-  /* MODO OSCURO (Valores por defecto) */
-  --bg-body: #0b3d4f;           /* Fondo general detrás de todo */
-  --bg-sidebar: #0d2b33;        /* Fondo de la barra lateral */
-  --bg-content: #0b3d4f;        /* Fondo del área principal */
-  --bg-card: #102a31;           /* Fondo para tablas o cuadros en las vistas */
-  --text-main: #ffffff;         /* Texto blanco */
-  --text-muted: #a0aec0;        /* Texto grisáceo */
+  /* MODO OSCURO */
+  --bg-body: #0b3d4f;
+  --bg-sidebar: #0d2b33;
+  --bg-content: #0b3d4f;
+  --bg-card: #102a31;
+  --text-main: #ffffff;
+  --text-muted: #a0aec0;
   --border-ui: rgba(255, 255, 255, 0.1); 
   --hover-ui: rgba(255, 255, 255, 0.05);
-  --input-bg: #0b1e24;          /* Fondo de los cuadros de filtro/búsqueda */
+  --input-bg: #0b1e24;
 }
 
-/* --- COLORES CUANDO ACTIVAMOS EL MODO CLARO --- */
 body.light-mode {
-  --bg-body: #f0f2f5;           /* Gris muy claro (estilo Windows/Google) */
-  --bg-sidebar: #ffffff;        /* Sidebar blanca pura */
-  --bg-content: #f0f2f5;        /* Fondo de vistas claro */
-  --bg-card: #ffffff;           /* Tablas y cuadros ahora son blancos */
-  --text-main: #1a202c;         /* Texto casi negro para leer bien */
-  --text-muted: #4a5568;        /* Texto secundario gris oscuro */
-  --border-ui: #e2e8f0;         /* Bordes grises suaves */
-  --hover-ui: #edf2f7;          /* Efecto hover gris claro */
-  --input-bg: #ffffff;          /* Filtros blancos */
+  --bg-body: #f0f2f5;
+  --bg-sidebar: #ffffff;
+  --bg-content: #f0f2f5;
+  --bg-card: #ffffff;
+  --text-main: #1a202c;
+  --text-muted: #4a5568;
+  --border-ui: #e2e8f0;
+  --hover-ui: #edf2f7;
+  --input-bg: #ffffff;
 }
 
-/* --- ESTILOS BASE ACTUALIZADOS --- */
+html {
+  /* CORREGIDO: Eliminamos 'stable' para que no reserve el hueco de la barra */
+  scrollbar-gutter: auto !important; 
+}
+
+/* LA CLAVE: Bloqueamos el scroll en los padres de todo el proyecto */
+/* --- 1. RESET TOTAL Y OCULTACIÓN VISUAL DE SCROLL --- */
 html, body, #app {
-  margin: 0;
-  padding: 0;
-  height: 100%;
+  margin: 0 !important;
+  padding: 0 !important;
+  height: 100vh !important;
+  width: 100% !important;
+  max-height: 100vh !important;
+  max-width: 100vw !important;
+  
+  /* Bloqueo funcional */
+  overflow: hidden !important; 
+  position: fixed; 
+  
+  /* OCULTAR BARRA VISUALMENTE EN TODOS LOS NAVEGADORES */
+  scrollbar-width: none !important;          /* Firefox */
+  -ms-overflow-style: none !important;       /* IE y Edge antiguo */
   background-color: var(--bg-body);
   color: var(--text-main);
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  transition: background-color 0.3s ease, color 0.3s ease; /* Transición suave */
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+/* CORREGIDO: Aplicamos el borrado a TODOS los elementos de la web para Chrome/Safari */
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+* { 
+  box-sizing: border-box; 
+  /* CORREGIDO: Cambiamos 'thin' por 'none' para eliminar la barra en Firefox */
+  scrollbar-width: none !important; 
+  -ms-overflow-style: none !important;
+}
+
+/* --- 2. ESTRUCTURA PRINCIPAL (PC) --- */
 .app-container {
   display: flex;
-  height: 100vh;
+  height: 100vh !important;
+  width: 100vw !important;
+  max-height: 100vh !important;
+  overflow: hidden !important;
 }
 
-/* --- SIDEBAR --- */
+/* OCULTAR BOTÓN MÓVIL EN PC */
+.mobile-menu-toggle { display: none !important; }
+
+/* --- 3. SIDEBAR (PC) --- */
 .sidebar {
   width: 240px; 
   background-color: var(--bg-sidebar);
@@ -170,33 +222,39 @@ html, body, #app {
   flex-shrink: 0;
 }
 
-.sidebar.collapsed {
-  width: 70px;
-}
+.sidebar.collapsed { width: 70px; }
 
+/* --- AJUSTE LOGO PEQUEÑO (COMO ANTES) --- */
 .sidebar-header {
-  padding: 30px 10px;
+  padding: 15px 10px;          /* Reducimos padding vertical (antes 30px) */
   text-align: center;
   border-bottom: 1px solid var(--border-ui);
-  min-height: 50px;
+  min-height: 60px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
 .sidebar-logo {
-  max-width: 120px;
+  max-width: 90px;             /* Logo más pequeño (antes 120px) */
   height: auto;
+  transition: max-width 0.3s ease;
 }
 
-/* --- LINKS DE NAVEGACIÓN --- */
-.nav-links {
-  list-style: none;
-  padding: 0;
-  margin: 20px 0;
-  flex-grow: 1;
+.sidebar.collapsed .sidebar-logo {
+  max-width: 40px;             /* Logo mini cuando está colapsado */
 }
 
-.nav-links li {
-  margin: 5px 10px;
+/* logo-mini para texto AMS */
+.logo-mini {
+  font-weight: bold;
+  color: #3aa6ff;
+  font-size: 1.2rem;
 }
+
+/* --- LINKS DE NAVEGACIÓN (PC) --- */
+.nav-links { list-style: none; padding: 0; margin: 20px 0; flex-grow: 1; overflow-y: auto; }
+.nav-links li { margin: 5px 10px; }
 
 .nav-links a {
   display: flex;
@@ -209,87 +267,120 @@ html, body, #app {
   border-radius: 8px;
 }
 
-.sidebar.collapsed .nav-links a {
-  justify-content: center;
-  padding: 12px 0;
-}
+.sidebar.collapsed .nav-links a { justify-content: center; padding: 12px 0; }
 
-.nav-icon {
-  font-size: 1.2rem;
-  min-width: 30px;
-  text-align: center;
-}
+.nav-icon { font-size: 1.2rem; min-width: 30px; text-align: center; }
+.nav-text { margin-left: 10px; white-space: nowrap; }
 
-.nav-text {
-  margin-left: 10px;
-  white-space: nowrap;
-}
+/* Link activo y hover */
+.nav-links a.router-link-active { background-color: #718096; color: white; font-weight: bold; }
+.nav-links a:hover { background-color: var(--hover-ui); color: #3aa6ff; }
 
-/* Link activo */
-.nav-links a.router-link-active {
-  background-color: #718096;
-  color: white;
-  font-weight: bold;
-}
+/* --- FOOTER DEL SIDEBAR --- */
+.sidebar-footer { display: flex; flex-direction: column; border-top: 1px solid var(--border-ui); }
+.toggle-btn, .theme-btn { background: transparent; border: none; color: var(--text-muted); padding: 15px; cursor: pointer; width: 100%; font-size: 0.8rem; display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
+.theme-btn { padding-left: 22px; }
+.sidebar.collapsed .theme-btn, .sidebar.collapsed .toggle-btn { justify-content: center; padding-left: 15px; }
+.toggle-btn:hover, .theme-btn:hover { background: var(--hover-ui); color: var(--text-main); }
+.theme-btn .nav-text { font-weight: 600; }
 
-.nav-links a:hover {
-  background-color: var(--hover-ui);
-  color: #3aa6ff;
-}
-
-/* --- FOOTER DEL SIDEBAR (BOTONES) --- */
-.sidebar-footer {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--border-ui);
-}
-
-.toggle-btn, .theme-btn {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  padding: 15px;
-  cursor: pointer;
-  width: 100%;
-  font-size: 0.8rem;
-  transition: background 0.2s, color 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Alineación del botón de tema */
-.theme-btn {
-  justify-content: flex-start;
-  padding-left: 22px; 
-}
-
-.sidebar.collapsed .theme-btn {
-  justify-content: center;
-  padding-left: 15px;
-}
-
-.toggle-btn:hover, .theme-btn:hover {
-  background: var(--hover-ui);
-  color: var(--text-main);
-}
-
-.theme-btn .nav-text {
-    font-weight: 600;
-}
-
-/* --- ÁREA DE CONTENIDO PRINCIPAL --- */
+/* --- 4. ÁREA DE CONTENIDO (PC - Scroll Independiente) --- */
 .content {
   flex: 1;
-  overflow-y: auto;
+  height: 100vh;
+  max-height: 100vh;
+  /* CORREGIDO: Cambiamos a auto para que la barra se elimine si el contenido es corto */
+  overflow-y: hidden !important; 
+  overflow-x: hidden !important; 
   background-color: var(--bg-content);
+  padding: 10px;
+  min-width: 0;
   transition: background-color 0.3s;
 }
 
-/* Estilo extra por si tienes tarjetas en tus vistas */
-.card, .v-card {
-  background-color: var(--bg-card) !important;
-  color: var(--text-main) !important;
-  border: 1px solid var(--border-ui) !important;
+/* --- 5. VISTA MÓVIL (768px) --- */
+@media (max-width: 768px) {
+  .app-container { display: block; }
+
+  /* Botón flotante ABAJO */
+  .mobile-menu-toggle {
+    display: flex !important;
+    position: fixed;
+    bottom: 30px; 
+    left: 20px;
+    top: auto !important; 
+    z-index: 3000;
+    background-color: #3498db;
+    color: white;
+    border: none;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    font-size: 1.5rem;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+  }
+
+  /* SIDEBAR: Vuela sobre el contenido */
+  .sidebar {
+    position: fixed !important;
+    transform: translateX(-100%);
+    z-index: 2000;
+    width: 280px !important;
+    height: 100vh;
+    border-right: 1px solid var(--border-ui);
+    box-shadow: 10px 0 20px rgba(0,0,0,0.3);
+  }
+
+  .sidebar:not(.collapsed) { transform: translateX(0); }
+
+  /* --- AJUSTE DATOS CENTRADOS EN MÓVIL --- */
+  .nav-links li { margin: 10px 15px; }
+
+  .nav-links a {
+    justify-content: center !important; 
+    padding: 15px !important;
+    text-align: center;
+  }
+
+  .nav-text {
+    margin-left: 8px !important;
+    font-size: 0.9rem;
+  }
+
+  /* Pie de sidebar en móvil (centrado) */
+  .sidebar-footer {
+    padding: 20px 15px !important;
+    margin-top: auto; 
+    justify-content: center !important;
+    align-items: center;
+  }
+
+  .sidebar-footer .toggle-btn {
+    display: none !important; 
+  }
+
+  /* Botón Modo Claro centrado en móvil */
+  .sidebar-footer .theme-btn {
+    width: 100% !important;
+    justify-content: center !important; 
+    background: var(--hover-ui) !important;
+    padding: 12px !important;
+    border-radius: 10px !important;
+    border: 1px solid var(--border-ui);
+    display: flex !important;
+    gap: 10px;
+    font-size: 0.9rem !important;
+  }
+
+  /* Contenido principal */
+  .content {
+    width: 100% !important;
+    padding: 15px !important;
+    padding-top: 20px !important;
+    /* CORREGIDO: Usamos height fijo para evitar que empuje el scroll del body */
+    height: 100vh !important; 
+  }
 }
 </style>

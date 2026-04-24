@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch, computed } from 'vue';
 import axios from 'axios';
 
 // --- 1. CONFIGURACIÓN Y ESTADO REACTIVO ---
@@ -59,6 +59,20 @@ const descargarArchivo = (base64, mime, ext) => {
     alert("Error al descargar el archivo.");
   }
 };
+
+// --- PROPIEDAD COMPUTADA PARA FILTRAR EL SELECTOR ---
+const bbddFiltradas = computed(() => {
+  // 1. Obtenemos los nombres de las bases de datos que SÍ tienen tablas en el .txt
+  // Como ya guardaste dbBinaria en minúsculas en cargarConfiguracionBinaria, usamos un Set para velocidad.
+  const dbsPermitidas = new Set(tablasConfiguradas.value.map(c => c.dbBinaria));
+
+  // 2. Filtramos la lista total de bases de datos
+  return listaBBDD.value.filter(db => {
+    // Si res.data de las bases de datos son strings (ej: 'BASE1'), lo pasamos a minúsculas
+    const nombreAComparar = typeof db === 'string' ? db.toLowerCase() : db.name?.toLowerCase();
+    return dbsPermitidas.has(nombreAComparar);
+  });
+});
 
 // --- 3. LÓGICA DE CARGA DE DATOS ---
 
@@ -208,10 +222,10 @@ onMounted(async () => {
   <div class="data-manager">
     <aside class="sidebar">
       <div class="sidebar-header">
-        <label>BASE DE DATOS</label>
+        
         <select v-model="dbSeleccionada" @change="cargarTablas" class="db-select">
           <option value="">-- Seleccionar DB --</option>
-          <option v-for="db in listaBBDD" :key="db" :value="db">{{ db }}</option>
+          <option v-for="db in bbddFiltradas" :key="db" :value="db">{{ db }}</option>
         </select>
       </div>
       
@@ -469,7 +483,8 @@ onMounted(async () => {
   color: #888887; 
   padding: 10px; 
   z-index: 10; 
-  border-bottom: 1px solid var(--border-ui); 
+  border-bottom: 1px solid var(--border-ui);
+  text-align: center; 
 }
 
 .data-table td { 
@@ -659,4 +674,173 @@ onMounted(async () => {
 .btn-m-confirm:hover:not(:disabled) { background: #ffd700; color: black; }
 
 .btn-m-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* --- 1. ESTRUCTURA BASE (Elimina el hueco en PC) --- */
+.data-manager {
+  display: flex !important;
+  flex-direction: row !important;
+  width: 100% !important;
+  height: 100vh !important; /* Forzamos a que use toda la altura de la pantalla */
+  gap: 20px;
+  padding: 20px;
+  box-sizing: border-box;
+  align-items: stretch !important; /* ESTA LÍNEA es la que hace que ambos midan lo mismo de alto */
+  background: var(--bg-content);
+  overflow: hidden; /* Evita scroll doble en toda la web */
+}
+
+/* 2. EL PANEL IZQUIERDO (Sidebar) */
+.data-manager .sidebar {
+  width: 280px;
+  flex-shrink: 0;
+  background-color: var(--bg-card);
+  border-radius: 12px;
+  border: 1px solid var(--border-ui);
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  /* IMPORTANTE: Borra el max-height: 85vh que tenías aquí */
+  height: auto !important; 
+}
+
+/* 3. EL PANEL DERECHO (Data Area) */
+.data-area {
+  flex: 1; 
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  height: auto !important; /* Se estira junto al sidebar */
+  min-width: 0;
+}
+
+/* Cabecera de la tabla (Paginación y Título) */
+.data-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap; /* Para que en móvil los elementos bajen de línea */
+  gap: 15px;
+  background: var(--bg-card);
+  padding: 15px;
+  border-radius: 12px;
+  border: 1px solid var(--border-ui);
+}
+
+/* CONTENEDOR DE LA TABLA (Con Scroll Horizontal) --- */
+.grid-container {
+  flex: 1;
+  background: var(--bg-card);
+  border-radius: 12px;
+  border: 1px solid var(--border-ui);
+  overflow-x: auto; /* Permite scroll lateral si hay muchas columnas */
+  position: relative;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+/* Ajuste para las imágenes miniatura */
+.mini-img {
+  width: 50px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 4px;
+  cursor: zoom-in;
+  transition: transform 0.2s;
+}
+.mini-img:hover { 
+  transform: scale(3); 
+  z-index: 10; 
+  position: relative;
+}
+
+/* --- 4. MODAL DE TRASPASO --- */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+.modal-content {
+  background: var(--bg-card);
+  width: 90%;
+  max-width: 500px;
+  padding: 25px;
+  border-radius: 15px;
+  border: 1px solid var(--border-ui);
+}
+
+/* --- 5. DISEÑO MÓVIL (768px) --- */
+/* --- VISTA MÓVIL (Data Manager) --- */
+@media (max-width: 768px) {
+  /* 1. Forzamos que el contenedor sea una columna limpia */
+  .data-manager {
+    display: flex !important;
+    flex-direction: column !important;
+    padding-top: 10px !important; /* Espacio para el botón azul de menú */
+    gap: 0 !important;
+  }
+
+  /* 2. El Sidebar (Lista de Tablas) */
+  .data-manager .sidebar {
+    width: 100% !important;
+    position: relative !important; /* Evita que flote sobre lo de abajo */
+    max-height: 200px !important;  /* Altura fija para que no tape todo */
+    overflow-y: auto;
+    margin-bottom: 20px !important; /* Espacio de seguridad con el editor */
+    z-index: 10;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+  }
+
+  /* 3. El Área de Datos (Donde está el botón verde y la tabla) */
+  .data-area {
+    width: 100% !important;
+    margin-top: 10px !important;
+    position: relative;
+    z-index: 5; /* Por debajo del sidebar */
+  }
+
+  /* 4. Cabecera (Título y Botón TRASPASAR) */
+  .data-header {
+    flex-direction: column !important; /* Título arriba, botón abajo */
+    align-items: center !important;
+    gap: 15px !important;
+    padding: 15px !important;
+    text-align: center;
+  }
+
+  /* Evitamos que el título "Tabla: FotosEnseres" se mezcle */
+  .header-left h2 {
+    font-size: 1.2rem !important;
+    margin-bottom: 5px;
+    word-break: break-all; /* Por si el nombre de la tabla es muy largo */
+  }
+
+  /* El botón verde de traspaso en móvil */
+  .btn-traspasar {
+    width: 100% !important;
+    padding: 12px !important;
+    font-size: 0.9rem !important;
+  }
+
+  /* 5. Ajuste de la Tabla de Fotos */
+  .grid-container {
+    margin-top: 15px;
+    overflow-x: auto; /* Scroll lateral para las columnas */
+  }
+
+  .data-table {
+    min-width: 600px; /* Para que las columnas de datos respiren */
+  }
+}
 </style>

@@ -6,6 +6,7 @@ import ParametrosView from '../views/ParametrosView.vue'
 import DatosView from '../views/DatosView.vue' 
 import VisualView from '../views/VisualView.vue'
 import EstadisticasView from '../views/EstadisticasView.vue'
+import NuevoDatosView from '../views/NuevoDatosView.vue'
 
 const routes = [
   { path: '/', component: HomeView },
@@ -14,7 +15,9 @@ const routes = [
   { path: '/parametros', component: ParametrosView },
   { path: '/datos', component: DatosView },
   { path: '/visualizador',name: 'visualizador',component: VisualView},
-  { path: '/estadisticas', component: EstadisticasView}
+  { path: '/estadisticas', component: EstadisticasView},
+  { path: '/nuevo-datos', component: NuevoDatosView}
+
 ]
 
 const router = createRouter({

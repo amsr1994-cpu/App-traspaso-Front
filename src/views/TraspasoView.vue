@@ -148,7 +148,7 @@ onMounted(inicializarVista);
 </script>
 
 <template>
-  <div class="traspaso-page">
+  <div class="scroll-activo">
     <div class="view-header">
       <div>
         <h1 class="title">GESTIÓN DE TRASPASOS</h1>
@@ -238,6 +238,14 @@ onMounted(inicializarVista);
   background-color: var(--bg-body); /* Adaptable: #0b3d4f / #f0f2f5 */
   min-height: 100vh; 
   transition: background-color 0.3s ease;
+}
+
+.scroll-activo {
+  flex: 1;
+  height: 100%;
+  overflow-y: auto !important; /* Permite el movimiento vertical */
+  overflow-x: hidden;
+  padding: 20px; /* Un poco de aire para que no pegue al borde */
 }
 
 .view-header { 
@@ -359,5 +367,135 @@ onMounted(inicializarVista);
   text-align: center; 
   color: var(--text-muted); 
   font-style: italic; 
+}
+/* --- 1. ESTRUCTURA GLOBAL (Adiós al hueco en PC) --- */
+.traspaso-page {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 20px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* --- 2. CABECERA (Título + Botón Masivo) --- */
+.view-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: var(--bg-card);
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid var(--border-ui);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.8rem;
+  letter-spacing: 1px;
+  color: var(--text-main);
+}
+
+.servidor-tag {
+  color: #2ecc71; /* Verde esmeralda para el servidor */
+  font-family: monospace;
+  margin: 5px 0 0 0;
+}
+
+/* --- 3. LA TARJETA DE LA TABLA (Rellena todo el espacio) --- */
+.table-card {
+  flex: 1; /* Esto obliga a la tabla a usar todo el ancho disponible */
+  background-color: var(--bg-card);
+  border-radius: 12px;
+  border: 1px solid var(--border-ui);
+  padding: 10px;
+  overflow: hidden; /* Evita que la sombra se corte */
+}
+
+.ams-table-traspaso {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text-main);
+}
+
+/* Estilo de los Selectores dentro de la tabla */
+.table-select {
+  width: 100%;
+  padding: 8px;
+  background: #1a202c;
+  color: white;
+  border: 1px solid #4a5568;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+/* --- 4. DISEÑO RESPONSIVE (Móvil 768px) --- */
+@media (max-width: 768px) {
+  .traspaso-page {
+    padding: 10px !important;
+    padding-top: 10px !important; /* Espacio para el botón de menú azul */
+  }
+
+  .view-header {
+    flex-direction: column;
+    text-align: center;
+    gap: 15px;
+  }
+
+  .btn-orange {
+    width: 100%; /* Botón masivo grande en móvil */
+    padding: 15px !important;
+  }
+
+  /* LA TABLA MÁGICA: Permitimos scroll lateral para no aplastar los datos */
+  .table-card {
+    overflow-x: auto; /* Habilita el desplazamiento horizontal */
+    display: block;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ams-table-traspaso {
+    min-width: 900px; /* Forzamos un ancho mínimo para que las 7 columnas respiren */
+  }
+
+  .col-filename {
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .time-cell {
+    font-size: 0.75rem;
+  }
+}
+/* --- CORRECCIÓN PARA SELECTORES EN MODO CLARO --- */
+
+/* 1. Detectamos si el body tiene la clase 'light-mode' */
+.light-mode select, 
+.light-mode .db-select, 
+.light-mode .table-select, 
+.light-mode .m-select,
+.light-mode .theme-select {
+  background-color: #ffffff !important; /* Fondo blanco */
+  color: #1a202c !important;           /* Texto oscuro */
+  border: 1px solid #cbd5e0 !important; /* Borde gris clarito */
+}
+
+/* 2. Ajuste para las opciones dentro del desplegable */
+.light-mode select option {
+  background-color: #ffffff;
+  color: #1a202c;
+}
+
+/* 3. Si usas inputs de texto que también se ven negros */
+.light-mode input.filename-input,
+.light-mode .column-filter-input {
+  background-color: #ffffff !important;
+  color: #1a202c !important;
+  border: 1px solid #cbd5e0 !important;
 }
 </style>

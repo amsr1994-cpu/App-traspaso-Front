@@ -1,101 +1,103 @@
 <template>
-  <div class="sql-view-container">
-    <h1 class="main-title">CONFIGURACIÓN DEL MOTOR</h1>
+  <div class="scroll-activo">
+    <div class="sql-view-container">
+      <h1 class="main-title">CONFIGURACIÓN DEL MOTOR</h1>
 
-    <div class="pill-wrapper">
-      
-      <div class="capsule-card">
-        <h2 class="capsule-title">PARÁMETROS DE EJECUCIÓN</h2>
+      <div class="pill-wrapper">
         
-        <div class="selector-container">
-          <label class="selector-label">IP / RUTA DEL SERVIDOR SQL:</label>
-          <div class="input-with-icon">
-            <input 
-              type="text" 
-              v-model="rutaScripts" 
-              class="sql-input" 
-              placeholder="localhost" 
-            />
-            <span class="folder-icon">🖥️</span>
+        <div class="capsule-card">
+          <h2 class="capsule-title">PARÁMETROS DE EJECUCIÓN</h2>
+          
+          <div class="selector-container">
+            <label class="selector-label">IP / RUTA DEL SERVIDOR SQL:</label>
+            <div class="input-with-icon">
+              <input 
+                type="text" 
+                v-model="rutaScripts" 
+                class="sql-input" 
+                placeholder="localhost" 
+              />
+              <span class="folder-icon">🖥️</span>
+            </div>
+            <small class="helper-text">Dirección IP o instancia de SQL Server donde reside la data.</small>
           </div>
-          <small class="helper-text">Dirección IP o instancia de SQL Server donde reside la data.</small>
+
+          <div class="selector-container">
+            <label class="selector-label">TIEMPO DE ESPERA (TIMEOUT SEG):</label>
+            <input 
+              type="number" 
+              v-model="timeout" 
+              class="sql-input w-half" 
+            />
+            <small class="helper-text">Segundos máximos antes de abortar una consulta pesada.</small>
+          </div>
+
+          <div class="actions-wrapper">
+            <button class="btn-ejecutar btn-apply" @click="aplicarConfiguracion">
+              APLICAR CONFIGURACIÓN
+            </button>
+          </div>
         </div>
 
-        <div class="selector-container">
-          <label class="selector-label">TIEMPO DE ESPERA (TIMEOUT SEG):</label>
-          <input 
-            type="number" 
-            v-model="timeout" 
-            class="sql-input w-half" 
-          />
-          <small class="helper-text">Segundos máximos antes de abortar una consulta pesada.</small>
+        <div class="capsule-card mt-30">
+          <div class="header-flex">
+            <h2 class="capsule-title no-margin">OBJETOS SERIALIZADOS (FOTOS/DOCS)</h2>
+            <button class="btn-add" @click="nuevaFilaBinaria">+ Añadir</button>
+          </div>
+          
+          <p class="helper-text mb-20 italic">
+            Configura las tablas binarias y vincúlalas a su Base de Datos Principal de ResiPlus para el mapeo de IDs.
+          </p>
+
+          <div class="table-container">
+            <table class="config-table">
+              <thead>
+                <tr>
+                  <th>BBDD BINARIA</th>
+                  <th>TABLA</th>
+                  <th>BBDD PRINCIPAL</th> 
+                  <th class="text-center">ACCIONES</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(item, index) in tablasBinarias" :key="index">
+                  <td>
+                    <input 
+                      v-model="item.db" 
+                      @change="guardarTablasBinarias"
+                      placeholder="Ej: ResiPlus_Datos" 
+                      class="table-input" 
+                    />
+                  </td>
+                  <td>
+                    <input 
+                      v-model="item.tabla" 
+                      @change="guardarTablasBinarias"
+                      placeholder="Ej: tblImagenes" 
+                      class="table-input" 
+                    />
+                  </td>
+                  <td>
+                    <input 
+                      v-model="item.dbPrincipal" 
+                      @change="guardarTablasBinarias"
+                      placeholder="Ej: ResiPlus_Comun" 
+                      class="table-input highlight-input" 
+                    />
+                  </td>
+                  <td class="text-center">
+                    <button class="btn-delete" @click="eliminarFilaBinaria(index)">🗑️</button>
+                  </td>
+                </tr>
+                <tr v-if="tablasBinarias.length === 0">
+                  <td colspan="4" class="empty-msg">No hay tablas configuradas para objetos binarios.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        <div class="actions-wrapper">
-          <button class="btn-ejecutar btn-apply" @click="aplicarConfiguracion">
-            APLICAR CONFIGURACIÓN
-          </button>
-        </div>
       </div>
-
-      <div class="capsule-card mt-30">
-        <div class="header-flex">
-          <h2 class="capsule-title no-margin">OBJETOS SERIALIZADOS (FOTOS/DOCS)</h2>
-          <button class="btn-add" @click="nuevaFilaBinaria">+ Añadir</button>
-        </div>
-        
-        <p class="helper-text mb-20 italic">
-          Configura las tablas binarias y vincúlalas a su Base de Datos Principal de ResiPlus para el mapeo de IDs.
-        </p>
-
-        <div class="table-container">
-          <table class="config-table">
-            <thead>
-              <tr>
-                <th>BBDD BINARIA</th>
-                <th>TABLA</th>
-                <th>BBDD PRINCIPAL</th> 
-                <th class="text-center">ACCIONES</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(item, index) in tablasBinarias" :key="index">
-                <td>
-                  <input 
-                    v-model="item.db" 
-                    @change="guardarTablasBinarias"
-                    placeholder="Ej: ResiPlus_Datos" 
-                    class="table-input" 
-                  />
-                </td>
-                <td>
-                  <input 
-                    v-model="item.tabla" 
-                    @change="guardarTablasBinarias"
-                    placeholder="Ej: tblImagenes" 
-                    class="table-input" 
-                  />
-                </td>
-                <td>
-                  <input 
-                    v-model="item.dbPrincipal" 
-                    @change="guardarTablasBinarias"
-                    placeholder="Ej: ResiPlus_Comun" 
-                    class="table-input highlight-input" 
-                  />
-                </td>
-                <td class="text-center">
-                  <button class="btn-delete" @click="eliminarFilaBinaria(index)">🗑️</button>
-                </td>
-              </tr>
-              <tr v-if="tablasBinarias.length === 0">
-                <td colspan="4" class="empty-msg">No hay tablas configuradas para objetos binarios.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
     </div>
   </div>
 </template>
@@ -114,25 +116,18 @@ const tablasBinarias = ref([]); // Estructura: { db: '', tabla: '', dbPrincipal:
 
 // --- LÓGICA DE INICIALIZACIÓN ---
 onMounted(async () => {
-  // Recuperamos la configuración básica del navegador (LocalStorage)
   const rutaGuardada = localStorage.getItem('config_ruta_sql');
   const timeoutGuardado = localStorage.getItem('config_timeout_sql');
 
   rutaScripts.value = rutaGuardada || "localhost";
   timeout.value = timeoutGuardado ? Number(timeoutGuardado) : 300;
 
-  // Cargamos la configuración de tablas desde el servidor
   cargarTablasBinarias();
 });
 
-/**
- * Obtiene del servidor el archivo de configuración de binarios
- * y lo transforma de formato plano (string) a objetos de Vue.
- */
 const cargarTablasBinarias = async () => {
   try {
     const res = await axios.get(`${apiBase}/config-tablas-binarias`);
-    // El formato en el servidor es "DB_BIN|TABLA|DB_PRI"
     tablasBinarias.value = res.data.map(linea => {
       const parts = linea.split('|');
       return { 
@@ -146,24 +141,14 @@ const cargarTablasBinarias = async () => {
   }
 };
 
-// --- LÓGICA DE PERSISTENCIA (GUARDADO) ---
-
-/**
- * Guarda los parámetros de conexión en el LocalStorage del cliente.
- */
 const aplicarConfiguracion = () => {
   localStorage.setItem('config_ruta_sql', rutaScripts.value);
   localStorage.setItem('config_timeout_sql', timeout.value);
   alert("✅ Parámetros de conexión actualizados correctamente.");
 };
 
-/**
- * Envía la lista de tablas mapeadas al servidor.
- * Se activa automáticamente al cambiar cualquier input de la tabla.
- */
 const guardarTablasBinarias = async () => {
   try {
-    // Filtramos filas que no estén totalmente rellenas para evitar basura en el .txt
     const payload = tablasBinarias.value
       .filter(t => t.db.trim() !== '' && t.tabla.trim() !== '' && t.dbPrincipal.trim() !== '')
       .map(t => `${t.db.trim()}|${t.tabla.trim()}|${t.dbPrincipal.trim()}`);
@@ -175,28 +160,37 @@ const guardarTablasBinarias = async () => {
   }
 };
 
-// --- GESTIÓN DE LA TABLA DINÁMICA ---
 const nuevaFilaBinaria = () => {
   tablasBinarias.value.push({ db: '', tabla: '', dbPrincipal: '' });
 };
 
 const eliminarFilaBinaria = (index) => {
   tablasBinarias.value.splice(index, 1);
-  guardarTablasBinarias(); // Sincronizamos el borrado con el servidor
+  guardarTablasBinarias();
 };
 </script>
 
 <style scoped>
-/* --- ACTUALIZACIÓN PARA MODO CLARO ---
-  He sustituido los colores fijos por variables var(--).
-  Recuerda que estas variables se definen en el componente padre (App.vue).
-*/
+/* --- 2. CONFIGURACIÓN DEL SCROLL --- */
+.scroll-activo {
+  height: 100vh;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* Edge */
+}
+
+/* Ocultar barra en Chrome/Safari */
+.scroll-activo::-webkit-scrollbar {
+  display: none !important;
+}
 
 /* CONTENEDORES PRINCIPALES */
 .sql-view-container { 
-  padding: 40px; 
-  background-color: var(--bg-body); /* Adaptable: #0b3d4f o #f0f2f5 */
-  min-height: 100vh; 
+  padding: 20px; 
+  padding-bottom: 80px; /* Espacio extra para que la última tabla no pegue abajo */
+  background-color: var(--bg-body); 
+  min-height: 100%; 
   display: flex; 
   flex-direction: column; 
   align-items: center; 
@@ -204,7 +198,7 @@ const eliminarFilaBinaria = (index) => {
 }
 
 .main-title { 
-  color: var(--text-main); /* Adaptable: Blanco o Gris oscuro */
+  color: var(--text-main); 
   font-weight: 300; 
   letter-spacing: 3px; 
   font-size: 1.2rem; 
@@ -220,19 +214,19 @@ const eliminarFilaBinaria = (index) => {
   gap: 20px; 
 }
 
-/* ESTILO DE LAS TARJETAS (CAPSULE CARD) */
+/* ESTILO DE LAS TARJETAS */
 .capsule-card { 
-  background: var(--bg-card); /* Adaptable: Azul oscuro o Blanco puro */
+  background: var(--bg-card); 
   border: 1px solid var(--border-ui); 
   border-radius: 12px; 
   width: 100%; 
   padding: 1.5rem !important; 
-  box-shadow: 0 10px 30px rgba(0,0,0,0.2); /* Sombra suavizada para modo claro */
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2); 
   transition: background-color 0.3s, border-color 0.3s;
 }
 
 .capsule-title { 
-  color: #8b8b8b; /* El dorado lo mantenemos porque resalta bien en ambos */
+  color: #8b8b8b; 
   font-size: 0.8rem !important; 
   letter-spacing: 1.5px; 
   border-bottom: 1px solid var(--border-ui); 
@@ -243,7 +237,7 @@ const eliminarFilaBinaria = (index) => {
 
 /* TEXTOS Y TIPOGRAFÍA */
 .helper-text { 
-  color: var(--text-muted); /* Adaptable */
+  color: var(--text-muted); 
   font-size: 0.65rem; 
   margin-top: 6px; 
   font-style: italic; 
@@ -271,7 +265,7 @@ const eliminarFilaBinaria = (index) => {
 
 .config-table th { 
   text-align: left; 
-  color: #0a0a0a; 
+  color: var(--text-main); 
   padding: 10px 8px; 
   border-bottom: 1px solid var(--border-ui); 
   font-size: 0.65rem; 
@@ -286,7 +280,7 @@ const eliminarFilaBinaria = (index) => {
 /* INPUTS */
 .table-input { 
   width: 100%; 
-  background: var(--input-bg); /* Adaptable: Casi negro o Blanco grisáceo */
+  background: var(--input-bg); 
   border: 1px solid var(--border-ui); 
   color: var(--text-main); 
   padding: 8px 10px; 
@@ -338,13 +332,13 @@ const eliminarFilaBinaria = (index) => {
   font-size: 1rem; 
   opacity: 0.6; 
   transition: 0.2s; 
-  color: var(--text-muted); /* Adaptable */
+  color: var(--text-muted); 
 }
 
 .btn-delete:hover { 
   opacity: 1; 
   transform: scale(1.2); 
-  color: #e74c3c; /* Rojo al borrar */
+  color: #e74c3c; 
 }
 
 .actions-wrapper { 
@@ -371,7 +365,6 @@ const eliminarFilaBinaria = (index) => {
   color: var(--bg-body); 
 }
 
-/* OTROS ELEMENTOS */
 .selector-container { 
   margin-bottom: 1.2rem; 
   display: flex; 
