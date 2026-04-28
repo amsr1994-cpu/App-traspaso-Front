@@ -17,18 +17,49 @@ const cargarLista = async () => {
   listaArchivos.value = res.data;
 };
 
+const cargarContenidoDelServidor = (data) => {
+  const textoSql = data.contenido;
+  
+  // Buscamos si existe la marca "DESCRIPCION:" en los comentarios iniciales
+  const regex = /\/\*[\s\S]*?DESCRIPCION:\s*(.*?)\s*\*\/ /;
+  const coincidencia = textoSql.match(regex);
+  
+  archivoSeleccionado.value = {
+    nombre: data.nombre,
+    descripcion: coincidencia ? coincidencia[1] : '', // Si lo encuentra, lo pone
+    contenido: textoSql.replace(regex, ''), // Quitamos el comentario para que no ensucie el editor
+    esNuevo: false
+  };
+};
+
 const seleccionarArchivo = async (nombre) => {
   mensaje.value = { texto: '', tipo: '' };
   const res = await axios.get(`${apiBase}/contenido/${nombre}`);
+  
+  const textoCompleto = res.data.contenido || '';
+  
+  // 1. Buscamos el patrón "/* DESCRIPCION: ... */" con una expresión regular
+  const regex = /^\/\* DESCRIPCION: (.*?) \*\/\n\n/;
+  const coincidencia = textoCompleto.match(regex);
+  
   archivoSeleccionado.value = {
     nombre: nombre,
-    contenido: res.data.contenido,
+    // Si lo encuentra, lo extrae; si no, lo deja vacío
+    descripcion: coincidencia ? coincidencia[1] : '',
+    // Limpiamos el código SQL para que el usuario no vea el comentario en el editor
+    contenido: textoCompleto.replace(regex, ''),
     esNuevo: false
   };
 };
 
 const prepararNuevo = () => {
-  archivoSeleccionado.value = { nombre: 'nuevo_script.sql', contenido: '', esNuevo: true };
+  // Inicializamos también la descripción en vacío
+  archivoSeleccionado.value = { 
+    nombre: 'nuevo_script.sql', 
+    contenido: '', 
+    descripcion: '', 
+    esNuevo: true 
+  };
   mensaje.value = { texto: 'Creando nuevo script...', tipo: 'info' };
 };
 
@@ -40,9 +71,15 @@ const guardar = async () => {
 
   try {
     cargando.value = true;
+
+    // 2. Antes de enviar, "horneamos" la descripción dentro del contenido SQL
+    // Esto asegura que se guarde físicamente en el archivo de la carpeta "sql files"
+    const encabezado = `/* DESCRIPCION: ${archivoSeleccionado.value.descripcion || ''} */\n\n`;
+    const contenidoFinal = encabezado + archivoSeleccionado.value.contenido;
+
     await axios.post(apiBase, {
       nombre: archivoSeleccionado.value.nombre,
-      contenido: archivoSeleccionado.value.contenido
+      contenido: contenidoFinal // Enviamos el código + la descripción arriba
     });
     
     mensaje.value = { texto: '✅ Guardado correctamente', tipo: 'success' };
@@ -103,9 +140,10 @@ onMounted(cargarLista);
     </aside>
 
     <main class="editor-area">
-      <div v-if="archivoSeleccionado.nombre || archivoSeleccionado.esNuevo" class="editor-container">
-        <header class="editor-header">
-          <div class="input-group">
+    <div v-if="archivoSeleccionado.nombre || archivoSeleccionado.esNuevo" class="editor-container">
+      <header class="editor-header">
+        <div class="header-inputs">
+          <div class="input-group name-field">
             <label>Nombre del archivo:</label>
             <input 
               v-model="archivoSeleccionado.nombre" 
@@ -113,27 +151,38 @@ onMounted(cargarLista);
               class="filename-input"
             />
           </div>
-          <div class="actions">
-            <button class="btn-save" @click="guardar" :disabled="cargando">
-              {{ cargando ? 'Guardando...' : '💾 Guardar' }}
-            </button>
-            <button v-if="!archivoSeleccionado.esNuevo" class="btn-delete" @click="eliminarScript">
-              🗑️ Eliminar
-            </button>
-          </div>
-        </header>
 
-        <div v-if="mensaje.texto" :class="['status-msg', mensaje.tipo]">
-          {{ mensaje.texto }}
+          <div class="input-group desc-field">
+            <label>Descripción del proceso:</label>
+            <input 
+              v-model="archivoSeleccionado.descripcion" 
+              placeholder="¿Qué hace este script?"
+              class="description-input"
+            />
+          </div>
         </div>
 
-        <textarea 
-          v-model="archivoSeleccionado.contenido" 
-          spellcheck="false"
-          class="sql-editor"
-          placeholder="Escribe tu código SQL aquí... usa {Origen} y {Destino} para variables."
-        ></textarea>
+        <div class="actions">
+          <button class="btn-save" @click="guardar" :disabled="cargando">
+            {{ cargando ? 'Guardando...' : '💾 Guardar' }}
+          </button>
+          <button v-if="!archivoSeleccionado.esNuevo" class="btn-delete" @click="eliminarScript">
+            🗑️ Eliminar
+          </button>
+        </div>
+      </header>
+
+      <div v-if="mensaje.texto" :class="['status-msg', mensaje.tipo]">
+        {{ mensaje.texto }}
       </div>
+
+      <textarea 
+        v-model="archivoSeleccionado.contenido" 
+        spellcheck="false"
+        class="sql-editor"
+        placeholder="Escribe tu código SQL aquí... usa {Origen} y {Destino} para variables."
+      ></textarea>
+    </div>
 
       <div v-else class="no-selection">
         <div class="empty-icon">📂</div>
@@ -148,7 +197,7 @@ onMounted(cargarLista);
 .sql-manager { 
   display: flex; 
   flex-direction: row;
-  height: calc(100vh - 60px); /* Altura fija para evitar el scroll global */
+  height: calc(100vh - 60px); 
   width: 100%;
   background: var(--bg-content); 
   overflow: hidden; 
@@ -175,7 +224,7 @@ onMounted(cargarLista);
   overflow-y: auto !important; 
 }
 
-/* --- 3. EDITOR --- */
+/* --- 3. EDITOR AREA --- */
 .editor-area { 
   flex: 1; 
   display: flex; 
@@ -188,12 +237,91 @@ onMounted(cargarLista);
   display: flex; 
   flex-direction: column; 
   height: 100%; 
-  padding: 15px; 
+  padding: 20px; 
   background-color: var(--bg-card);
   border-radius: 12px;
   border: 1px solid var(--border-ui);
 }
 
+/* --- 4. NUEVA CABECERA (INPUTS LADO A LADO) --- */
+.editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end; /* Alinea etiquetas e inputs por la base */
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.header-inputs {
+  display: flex;
+  flex: 1; /* Ocupa todo el espacio a la izquierda de los botones */
+  gap: 15px;
+}
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.name-field { flex: 3; } /* El nombre es más corto */
+.desc-field { flex: 7; } /* La descripción tiene más espacio */
+
+.input-group label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.filename-input,
+.description-input {
+  width: 100%;
+  background: var(--bg-app);
+  border: 1px solid var(--border-ui);
+  color: var(--text-main);
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  transition: all 0.3s ease;
+}
+
+.description-input {
+  border-color: rgba(52, 152, 219, 0.2); /* Un toque sutil azulado */
+}
+
+.filename-input:focus,
+.description-input:focus {
+  border-color: #3498db;
+  outline: none;
+  box-shadow: 0 0 8px rgba(52, 152, 219, 0.2);
+}
+
+/* --- 5. ACCIONES (BOTONES) --- */
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.btn-save, .btn-delete {
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+  border: none;
+  transition: 0.3s;
+}
+
+.btn-save { background: #2ecc71; color: white; }
+.btn-save:hover { background: #27ae60; }
+.btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-delete { background: rgba(231, 76, 60, 0.1); color: #e74c3c; border: 1px solid #e74c3c; }
+.btn-delete:hover { background: #e74c3c; color: white; }
+
+/* --- 6. EL EDITOR SQL --- */
 .sql-editor { 
   flex: 1; 
   background: #1e1e1e; 

@@ -29,7 +29,7 @@
           <div class="stat-card">
             <div class="stat-icon orange">⚡</div>
             <div class="stat-info">
-              <span class="stat-value">124</span>
+              <span class="stat-value">98</span>
               <span class="stat-label">Traspasos Hoy</span>
             </div>
           </div>
@@ -86,7 +86,7 @@ const renderHomeChart = () => {
       labels: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
       datasets: [{
         label: 'Accesos',
-        data: [65, 59, 80, 81, 56, 40, 30],
+        data: [5, 39, 23, 37, 56, 40, 10],
         borderColor: '#3498db',
         borderWidth: 3,
         pointBackgroundColor: '#3498db',

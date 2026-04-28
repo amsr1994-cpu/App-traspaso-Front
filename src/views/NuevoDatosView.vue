@@ -388,12 +388,12 @@ onMounted(async () => {
 }
 
 .grid-container { 
-  flex: 1; 
-  overflow: auto !important; 
-  background: var(--bg-card); 
-  border: 1px solid var(--border-ui);
-  border-radius: 12px;
-  position: relative; 
+flex: 1; 
+overflow: auto !important; 
+background: var(--bg-card); 
+border: 1px solid var(--border-ui);
+border-radius: 12px;
+position: relative; 
 }
 
 /* --- 4. TABLA --- */
