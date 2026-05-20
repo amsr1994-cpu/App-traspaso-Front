@@ -67,7 +67,7 @@ import axios from 'axios';
 
 // --- CONFIGURACIÓN ---
 const API_URL = "http://localhost:5179/api/ConsultasSql";
-const DB_DOCS = "AyFaResidenciaJontoyaDOC";
+const DB_DOCS = "AyFaResidenciaBuenosAiresDOC";
 
 // --- ESTADO ---
 const archivos = ref([]);
